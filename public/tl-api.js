@@ -93,6 +93,18 @@ const TL = {
 
   async signOut() { await sb.auth.signOut(); this._me = null; this._isAdmin = false; },
 
+  // 본인 탈퇴 (wipe=true 이면 내가 쓴 글·채팅도 삭제). 서버에 기능이 없으면 e.nofunc=true
+  async deleteMyAccount(wipe) {
+    const { error } = await sb.rpc('delete_my_account', { p_wipe: !!wipe });
+    if (error) {
+      if (error.code === 'PGRST202' || /could not find the function|function not found/i.test(error.message || '')) {
+        const e = new Error('탈퇴 기능이 아직 설치되지 않았습니다.'); e.nofunc = true; throw e;
+      }
+      throw new Error(error.message);
+    }
+    try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+    this._me = null; this._isAdmin = false;
+  },
   async changePassword(newPw) {
     const { error } = await sb.auth.updateUser({ password: newPw });
     if (error) throw new Error(error.message);
@@ -241,13 +253,14 @@ const TL = {
     if (error) throw new Error(error.message);
   },
   async unreadCount() {
-    if (!this._me) return 0;
-    const { data: r } = await sb.from('notif_reads').select('last_read').eq('user_id', this._me.id).maybeSingle();
+    const me = this._me;            // 조회 도중 로그아웃·탈퇴해도 오류가 나지 않도록 미리 잡아 둠
+    if (!me) return 0;
+    const { data: r } = await sb.from('notif_reads').select('last_read').eq('user_id', me.id).maybeSingle();
     const last = r?.last_read || '1970-01-01';
     const { count } = await sb.from('notifications')
       .select('*', { count: 'exact', head: true })
       .gt('created_at', last)
-      .or(`target.eq.@all,target.eq.${this._me.nick}`);
+      .or(`target.eq.@all,target.eq.${me.nick}`);
     return count || 0;
   },
   async markRead() {

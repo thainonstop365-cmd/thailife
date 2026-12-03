@@ -386,9 +386,13 @@ body{background:
       <label class="f">핸드폰번호 *</label>
       <input class="f" id="suPhone" placeholder="예: 010-1234-5678 또는 +66-81-234-5678">
       
-      <label class="f">비밀번호 * <span style="font-weight:400">(4자 이상)</span></label>
+      <label class="f">비밀번호 * <span style="font-weight:400">(6자 이상)</span></label>
       <input class="f" type="password" id="suPw">
       <div class="authnote">⚠️ <b>본명(실명)을 정확히 기재해야 가입할 수 있습니다.</b> 허위 기재 시 이용이 제한될 수 있으며, 실명·연락처는 운영진의 회원 관리 목적에만 사용됩니다.</div>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:12.5px;line-height:1.6;color:var(--ink);cursor:pointer">
+        <input type="checkbox" id="suAgree" style="width:auto;margin-top:3px;flex-shrink:0">
+        <span>(필수) 만 19세 이상이며, <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--gold-d);font-weight:700">이용약관</a>과 <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--gold-d);font-weight:700">개인정보 수집·이용(개인정보처리방침)</a>에 동의합니다.</span>
+      </label>
       <div class="autherr" id="suErr"></div>
       <button class="btn btn-gold" style="width:100%;padding:12px" onclick="doSignup()">가입하기</button>
     </div>
@@ -428,12 +432,13 @@ body{background:
 <footer>
   타이라이프 — 태국 여행·생활 커뮤니티. 게시물은 작성자에게 책임이 있으며, 업소 이용 시 가격·안전에 유의하세요.
   <a href="./map.html">🗺 태국 지도 바로가기</a> · <a href="./admin.html">관리자</a><br>
-  <a href="#" onclick="toast('이용약관 페이지 준비 중입니다');return false">이용약관</a> · <a href="#" onclick="toast('개인정보처리방침 페이지 준비 중입니다');return false">개인정보처리방침</a>
+  <a href="./terms.html">이용약관</a> · <a href="./privacy.html"><b>개인정보처리방침</b></a>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
 <script src="./tl-api.js"></script>
+<script src="./ban-words.js"></script>
 <script>
 /* SDK·config·tl-api 로드 확인 후 앱 시작 */
 window.__bootTL = function(startFn){
@@ -518,6 +523,7 @@ async function doSignup(){
   const digits=phone.replace(/[^0-9]/g,'');
   if(digits.length<9||digits.length>13) return err('올바른 핸드폰번호를 입력해주세요.');
   if(pw.length<6) return err('비밀번호는 6자 이상이어야 합니다.');
+  if(!$('suAgree').checked) return err('이용약관과 개인정보 수집·이용에 동의해야 가입할 수 있습니다.');
   err('가입 처리 중…');
   try{
     await TL.signUp({nick,name,phone,email:phoneToEmail(phone),password:pw});
@@ -632,8 +638,30 @@ function _openProfileUI(){
   })()+
   '<div style="display:flex;gap:8px">'+
   '<button class="btn btn-line" style="flex:1" onclick="changeMyPw()">비밀번호 변경</button>'+
-  '<button class="btn btn-red" style="flex:1" onclick="closeProfile();logout()">로그아웃</button></div>';
+  '<button class="btn btn-red" style="flex:1" onclick="closeProfile();logout()">로그아웃</button></div>'+
+  '<div style="text-align:center;margin-top:14px;font-size:11.5px;color:var(--sub)"><a href="./terms.html" target="_blank" rel="noopener" style="color:var(--sub)">이용약관</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--sub)">개인정보처리방침</a> · <a href="#" id="withdrawLink" onclick="withdrawMe();return false" style="color:var(--sub);text-decoration:underline">회원 탈퇴</a></div>';
   $('profileModal').style.display='flex';
+}
+
+/* 회원 탈퇴 (본인) */
+async function withdrawMe(){
+  const n=getNick(); if(!n) return;
+  if(TL.isAdmin()){ alert('관리자 계정은 직접 탈퇴할 수 없습니다. 다른 관리자가 관리자 지정을 해제한 뒤 탈퇴해 주세요.'); return; }
+  if(!confirm(n+' 님, 정말 탈퇴하시겠어요?\n계정 정보(닉네임·실명·핸드폰번호), 쪽지, 쿠폰이 바로 삭제되며 되돌릴 수 없습니다.')) return;
+  const wipe=confirm('내가 쓴 글·사진·채팅도 함께 삭제할까요?\n\n[확인] 모두 삭제\n[취소] 글은 남기고 계정만 삭제');
+  try{
+    await TL.deleteMyAccount(wipe);
+  }catch(e){
+    if(e&&e.nofunc){
+      // 서버에 탈퇴 기능이 아직 설치되지 않은 경우: 관리자에게 탈퇴 요청을 전달
+      try{ await TL.sendDMToAdmin('[탈퇴 요청] 회원 탈퇴를 요청합니다. (글·채팅 '+(wipe?'함께 삭제':'남김')+')'); alert('탈퇴 요청을 관리자에게 전달했습니다. 확인 후 처리됩니다.'); }
+      catch(e2){ alert('탈퇴 요청 전달 실패: '+e2.message); }
+      return;
+    }
+    alert('탈퇴 처리 실패: '+e.message); return;
+  }
+  closeProfile(); alert('탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.');
+  location.href='./';
 }
 
 async function renderHome(){
@@ -727,6 +755,10 @@ async function renderHomeFood(){
 
 /* 서버 post → 화면 필드 변환 */
 function mapPost(p){
+  // 회원이 쓴 글(정모·맛집·갤러리)은 금지단어를 ★로 가려서 보여줌. 관리자 글은 그대로.
+  if(p&&['meet','food','gallery'].includes(p.board)&&p.author!=='관리자'){
+    p=Object.assign({},p,{title:p.title?maskBanned(p.title):p.title, body:p.body?maskBanned(p.body):p.body, place:p.place?maskBanned(p.place):p.place});
+  }
   return { id:p.id, ts:new Date(p.created_at).getTime(),
     title:p.title, name:p.title, cap:p.title, body:p.body, desc:p.body,
     author:p.author, region:p.region, cat:p.cat, kind:p.kind,
@@ -743,6 +775,7 @@ async function refreshAll(){
   _cache.tl_banned=await TL.getSetting('banned',[]);
   _cache.tl_support=await TL.getSetting('support',{});
   try{ _cache.tl_chatlock=(await TL.chatLock())||{}; }catch(e){ _cache.tl_chatlock={}; }
+  try{ _cache.tl_bancats=await TL.getSetting('ban_cats',null); }catch(e){ _cache.tl_bancats=null; }
   updateAuthUI();
   }
 
@@ -801,9 +834,16 @@ async function logBook(name){
 
 /* ============ 실시간 채팅 (서버) ============ */
 let _chatCache=[], replyOpen=null;
-function bannedWords(){ return _cache.tl_banned||[]; }
-function findBanned(t){ const low=t.toLowerCase(); return bannedWords().find(w=>w&&low.includes(w.toLowerCase()))||null; }
-function maskBanned(t){ let r=t; bannedWords().forEach(w=>{ if(w) r=r.split(w).join('★'.repeat(w.length)); }); return r; }
+/* 금지단어: 관리자가 직접 넣은 단어 + 주제별 카테고리(정치·갈등·타 커뮤니티 등) — ban-words.js */
+let _banM=null,_banKey='';
+function banM(){
+  const key=JSON.stringify([_cache.tl_banned||[],_cache.tl_bancats||null]);
+  if(key!==_banKey||!_banM){ _banKey=key; _banM=TLBan.compile(_cache.tl_banned||[],_cache.tl_bancats); }
+  return _banM;
+}
+// 전송을 막아야 하는 단어가 있으면 그 단어를 돌려줌 (직접 등록 단어는 항상 차단, 카테고리 단어는 관리자가 '전송 차단'을 켰을 때만)
+function findBanned(t){ const m=banM(), h=m.find(t); return (h&&(h.custom||m.block))?h.word:null; }
+function maskBanned(t){ return banM().mask(t); }
 
 async function loadChat(scroll){
   try{ _chatCache=await TL.chatList(); renderChat(scroll); }catch(e){ console.error(e); }
@@ -815,7 +855,7 @@ function renderChat(scroll){
   const notices=a.filter(m=>m.notice);
   const pin=notices.length?notices[notices.length-1]:null;
   let html='';
-  if(pin) html+='<div class="pinned">📢 '+esc(maskBanned(pin.text))+'</div>';
+  if(pin) html+='<div class="pinned">📢 '+esc(pin.text)+'</div>';
   if(!a.length){
     html+='<div class="sysmsg">아직 메시지가 없습니다.<br>첫 인사를 남겨보세요! 🙌</div>';
   } else {
@@ -823,7 +863,7 @@ function renderChat(scroll){
       const ts=new Date(m.created_at).getTime();
       if(m.notice){
         return '<div class="noticemsg"><span class="nicon">📢</span><b>공지사항</b><span class="badge-official">OFFICIAL</span><br>'+
-          esc(maskBanned(m.text))+'<div class="ntime">👑 관리자 · '+timeago(ts)+'</div></div>';
+          esc(m.text)+'<div class="ntime">👑 관리자 · '+timeago(ts)+'</div></div>';
       }
       const isAdmin=m.is_admin===true||m.nick==='관리자';
       const mine=m.nick===me;
@@ -833,7 +873,7 @@ function renderChat(scroll){
         return '<div class="reply"'+(ra?' style="border-left-color:var(--gold);background:#f6ecce"':'')+'>'+
         (ra?'<b style="color:var(--gold)">👑 관리자</b><span class="badge-official">OFFICIAL</span> '
            :'<b style="color:'+nickColor(r.nick)+'">'+esc(r.nick)+'</b>'+lvlBadge(r.nick,1)+' ')+
-        esc(maskBanned(r.text))+' <small>· '+timeago(new Date(r.created_at).getTime())+'</small></div>';
+        esc(ra?r.text:maskBanned(r.text))+' <small>· '+timeago(new Date(r.created_at).getTime())+'</small></div>';
       }).join('');
       const replyBox=replyOpen===m.id?
         '<div class="replyin"><input id="rin'+m.id+'" placeholder="답글 입력…" maxlength="200" '+
@@ -845,7 +885,7 @@ function renderChat(scroll){
         '<div class="mbody"><div class="mname">'+
         (isAdmin?'👑 관리자<span class="badge-official">OFFICIAL</span>':esc(m.nick)+lvlBadge(m.nick))+
         ' · '+timeago(ts)+'</div>'+
-        '<div class="mtext">'+esc(maskBanned(m.text))+'</div>'+
+        '<div class="mtext">'+esc(isAdmin?m.text:maskBanned(m.text))+'</div>'+
         '<div class="mfoot"><span class="rbtn" onclick="toggleReply('+m.id+')">💬 답글'+(reps.length?' '+reps.length:'')+'</span></div>'+
         repHtml+replyBox+'</div></div>';
     }).join('');
@@ -1535,7 +1575,7 @@ function startApp(){ (async function(){
     TL.onChat(()=>loadChat(false));
     TL.onNotif(()=>updateBadge());
     TL.onDM(()=>syncMemberDM());
-    try{ TL.onSettings(()=>refreshAll()); }catch(e){}
+    try{ TL.onSettings(async()=>{ await refreshAll(); renderChat(false); }); }catch(e){}
     window.addEventListener('tl:auth',async()=>{ await refreshAll(); await go(cur); });
     setInterval(()=>{ if(document.hidden) return; syncMemberDM(); },30000);
   }catch(e){

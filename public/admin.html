@@ -478,6 +478,7 @@ body{background:
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
 <script src="./tl-api.js"></script>
+<script src="./ban-words.js"></script>
 <script>
 /* SDK·config·tl-api 로드 확인 후 앱 시작 */
 window.__bootTL = function(startFn){
@@ -1979,11 +1980,92 @@ function saveSupport(){
 let chatSearch='';
 function bannedA(){ return cS('tl_banned',[]); }
 function saveBannedA(a){ cSS('tl_banned',a); }
+/* --- 주제별 금지 카테고리 (ban-words.js) --- */
+let _banCfg=null, _banOpen=null, _banMA=null, _banKeyA='';
+function banCfg(){ return TLBan.normCfg(_banCfg); }
+function banMA(){
+  const key=JSON.stringify([bannedA(),_banCfg]);
+  if(key!==_banKeyA||!_banMA){ _banKeyA=key; _banMA=TLBan.compile(bannedA(),_banCfg); }
+  return _banMA;
+}
+async function saveBanCfg(cfg,logAction,logTarget,logDetail){
+  try{ await TL.setSetting('ban_cats',cfg); }catch(e){ alert('저장 실패: '+e.message); return false; }
+  _banCfg=cfg; if(logAction) alog(logAction,logTarget||'',logDetail||''); return true;
+}
+function banCatsHtml(){
+  const cfg=banCfg();
+  return '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0" id="banCatBox">'+
+  '<b style="font-size:13.5px">🗂 주제별 금지 카테고리</b>'+
+  '<p class="hint" style="margin:6px 0 10px">카테고리를 켜면 그 주제의 낱말이 들어간 채팅·답글·회원 게시글이 <b>★로 가려져</b> 표시됩니다. 켜고 끄는 즉시 모든 회원 화면에 반영되며, 관리자 공지와 관리자 채팅은 가리지 않습니다.</p>'+
+  TLBan.CATS.map(c=>{
+    const on=cfg.on[c.k], ws=TLBan.wordsOf(cfg,c.k), open=_banOpen===c.k;
+    return '<div style="border:1px solid '+(on?'var(--gold)':'var(--line)')+';border-radius:11px;padding:11px 12px;margin-bottom:8px;background:var(--panel)">'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
+      '<div style="flex:1;min-width:200px"><b style="font-size:13.5px">'+c.lb+'</b> <span style="color:var(--sub);font-size:11.5px">'+ws.length+'개 낱말</span>'+
+      '<div style="color:var(--sub);font-size:11.5px;margin-top:3px;line-height:1.5">'+esc2(c.desc)+'</div></div>'+
+      '<button class="btn btn-line btn-sm" onclick="_banOpen='+(open?'null':"'"+c.k+"'")+';renderChatAdmin()">'+(open?'접기':'낱말 보기·편집')+'</button>'+
+      '<button class="btn btn-sm '+(on?'btn-green':'btn-line')+'" id="banCat-'+c.k+'" onclick="toggleBanCat(\''+c.k+'\')">'+(on?'✔ 사용 중':'꺼짐')+'</button>'+
+    '</div>'+
+    (open?'<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">'+
+      '<div style="display:flex;gap:8px;margin-bottom:9px"><input id="banCatIn" placeholder="이 카테고리에 낱말 추가 (앞에 ^ 를 붙이면 낱말 첫머리에서만 걸림)" style="flex:1" onkeydown="if(event.key===\'Enter\')addBanCatWord(\''+c.k+'\')">'+
+      '<button class="btn btn-gold btn-sm" onclick="addBanCatWord(\''+c.k+'\')">추가</button>'+
+      '<button class="btn btn-line btn-sm" onclick="resetBanCat(\''+c.k+'\')">기본값으로</button></div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+ws.map((w,i)=>
+        '<span style="display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px">'+esc2(w)+
+        '<span style="cursor:pointer;font-weight:900;color:var(--red)" title="이 낱말 빼기" onclick="delBanCatWord(\''+c.k+'\','+i+')">✕</span></span>').join('')+
+      (ws.length?'':'<span style="color:var(--sub);font-size:12px">낱말이 없습니다</span>')+'</div></div>':'')+
+    '</div>';
+  }).join('')+
+  '<label style="display:flex;align-items:center;gap:7px;margin-top:10px;font-size:12.5px;color:var(--ink)"><input type="checkbox" id="banBlockChk" style="width:auto" '+(cfg.block?'checked':'')+' onchange="toggleBanBlock(this.checked)">'+
+  '<span>카테고리 낱말이 들어간 글은 <b>전송 자체를 막기</b> <span style="color:var(--sub)">(끄면 전송은 되고 ★로만 가려집니다)</span></span></label>'+
+  '<div style="margin-top:12px;padding-top:11px;border-top:1px dashed var(--line)"><b style="font-size:12.5px">🔎 미리 확인</b>'+
+  '<div style="display:flex;gap:8px;margin-top:7px"><input id="banTestIn" placeholder="문장을 넣어 보면 회원에게 어떻게 보이는지 알려줍니다" style="flex:1" oninput="banTest()"></div>'+
+  '<div id="banTestOut" style="font-size:12.5px;color:var(--sub);margin-top:7px;min-height:18px"></div></div>'+
+  '</div>';
+}
+function banTest(){
+  const t=document.getElementById('banTestIn').value, out=document.getElementById('banTestOut'); if(!out) return;
+  if(!t.trim()){ out.textContent=''; return; }
+  const m=banMA(), h=m.find(t);
+  out.innerHTML=h?('회원 화면: <b style="color:var(--ink)">'+esc2(m.mask(t))+'</b> <span class="pill no">'+(h.custom?'직접 등록 단어':esc2(h.catLabel))+'</span>'+((h.custom||m.block)?' · 전송 차단':' · 전송은 되고 가려짐'))
+    :'걸리는 낱말이 없습니다. 그대로 표시됩니다.';
+}
+async function toggleBanCat(k){
+  const cfg=banCfg(); cfg.on[k]=!cfg.on[k];
+  const c=TLBan.CATS.find(x=>x.k===k);
+  if(await saveBanCfg(cfg,'금지 카테고리 '+(cfg.on[k]?'켬':'끔'),c.lb,'')){ toast(c.lb+' 카테고리를 '+(cfg.on[k]?'켰습니다':'껐습니다')); renderChatAdmin(); }
+}
+async function toggleBanBlock(on){
+  const cfg=banCfg(); cfg.block=!!on;
+  if(await saveBanCfg(cfg,'금지 카테고리 처리 방식','',on?'전송 차단':'가리기만')) toast(on?'카테고리 낱말이 들어간 글은 전송을 막습니다':'전송은 허용하고 ★로 가립니다');
+  renderChatAdmin();
+}
+async function addBanCatWord(k){
+  const inp=document.getElementById('banCatIn'), w=(inp.value||'').trim(); if(!w) return;
+  if(w.replace(/^\^/,'').length<1||w.length>30){ alert('1~30자로 입력해주세요.'); return; }
+  const cfg=banCfg();
+  if(TLBan.wordsOf(cfg,k).includes(w)){ alert('이미 들어 있는 낱말입니다.'); return; }
+  cfg.del[k]=cfg.del[k].filter(x=>x!==w);
+  const base=TLBan.CATS.find(x=>x.k===k).words;
+  if(!base.includes(w)) cfg.add[k].push(w);
+  if(await saveBanCfg(cfg,'금지 카테고리 낱말 추가',TLBan.CATS.find(x=>x.k===k).lb,w)){ toast('추가되었습니다'); renderChatAdmin(); const i2=document.getElementById('banCatIn'); if(i2) i2.focus(); }
+}
+async function delBanCatWord(k,i){
+  const cfg=banCfg(), w=TLBan.wordsOf(cfg,k)[i]; if(w==null) return;
+  if(cfg.add[k].includes(w)) cfg.add[k]=cfg.add[k].filter(x=>x!==w); else cfg.del[k].push(w);
+  if(await saveBanCfg(cfg,'금지 카테고리 낱말 삭제',TLBan.CATS.find(x=>x.k===k).lb,w)){ toast('"'+w+'" 낱말을 뺐습니다'); renderChatAdmin(); }
+}
+async function resetBanCat(k){
+  if(!confirm('이 카테고리의 낱말을 처음 상태로 되돌릴까요? (추가·삭제한 내용이 사라집니다)')) return;
+  const cfg=banCfg(); cfg.add[k]=[]; cfg.del[k]=[];
+  if(await saveBanCfg(cfg,'금지 카테고리 초기화',TLBan.CATS.find(x=>x.k===k).lb,'')){ toast('기본값으로 되돌렸습니다'); renderChatAdmin(); }
+}
+
 function renderChatAdmin(){
   const words=bannedA();
   let chat=cS('tl_chat',[]).slice().reverse();
   if(chatSearch) chat=chat.filter(c=>c.n.includes(chatSearch)||c.t.includes(chatSearch));
-  const hasBanned=t=>{ const low=t.toLowerCase(); return words.some(w=>w&&low.includes(w.toLowerCase())); };
+  const hasBanned=t=>!!banMA().find(t);
   const uniq=[...new Set(cS('tl_chat',[]).map(c=>c.n))];
 
   document.getElementById('commBody').innerHTML=
@@ -2005,7 +2087,7 @@ function renderChatAdmin(){
 
   /* 금지단어 설정 */
   '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0">'+
-  '<b style="font-size:13.5px">🚫 금지단어 설정</b>'+
+  '<b style="font-size:13.5px">🚫 금지단어 설정 <span style="color:var(--sub);font-weight:500;font-size:11.5px">(직접 등록)</span></b>'+
   '<p class="hint" style="margin:6px 0 10px">등록된 단어가 포함된 메시지는 <b>전송이 차단</b>되고, 기존 메시지에서는 <b>★로 마스킹</b>되어 표시됩니다.</p>'+
   '<div style="display:flex;gap:8px">'+
   '<input id="bwInput" placeholder="금지할 단어 입력" style="flex:1;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px 12px;font-size:13px;font-family:inherit" onkeydown="if(event.key===\'Enter\')addBanned()">'+
@@ -2016,6 +2098,9 @@ function renderChatAdmin(){
     '<span style="cursor:pointer;font-weight:900" onclick="delBanned('+i+')">✕</span></span>').join('')
   :'<span style="color:var(--sub);font-size:12px">등록된 금지단어가 없습니다</span>')+
   '</div></div>'+
+
+  /* 주제별 금지 카테고리 */
+  banCatsHtml()+
 
   /* 검색·일괄 관리 */
   '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center">'+
@@ -2053,7 +2138,7 @@ async function sendNotice(){
 }
 function refreshChatList(){
   const words=bannedA();
-  const hasBanned=t=>{ const low=t.toLowerCase(); return words.some(w=>w&&low.includes(w.toLowerCase())); };
+  const hasBanned=t=>!!banMA().find(t);
   let chat=cS('tl_chat',[]).slice().reverse();
   if(chatSearch) chat=chat.filter(c=>c.n.includes(chatSearch)||c.t.includes(chatSearch)||
     (c.replies||[]).some(r=>r.n.includes(chatSearch)||r.t.includes(chatSearch)));
@@ -2160,6 +2245,7 @@ async function bootAdmin(){
   await reloadMembers();
   try{ _chatLock=(await TL.chatLock())||{on:false,msg:''}; }catch(e){ _chatLock={on:false,msg:''}; }
   _cache.tl_banned=await TL.getSetting('banned',[]);
+  try{ _banCfg=await TL.getSetting('ban_cats',null); }catch(e){ _banCfg=null; }
   _cache.tl_support=await TL.getSetting('support',{});
   for(const b of ['meet','news','food','partner','gallery']){
     _cache['tl_'+b]=(await TL.posts(b)).map(p=>({id:p.id,ts:new Date(p.created_at).getTime(),
@@ -2627,28 +2713,37 @@ async function fetchOSM(){
   const limit=parseInt($('osm_limit').value);
 
   const parts=sel.map(c=>'nwr'+c.q+'["name"](around:'+rad+','+rg.lat+','+rg.lng+');').join('\n  ');
-  const query='[out:json][timeout:60];\n(\n  '+parts+'\n);\nout tags center '+limit+';';
+  const query='[out:json][timeout:25];\n(\n  '+parts+'\n);\nout tags center '+limit+';';
 
-  $('osm_goBtn').disabled=true;
-  $('osm_status').innerHTML='<span class="spin"></span>OpenStreetMap 조회 중… (10~30초 소요)';
-
+  // 공개 OSM 서버 목록: 응답이 빠른 순서. 한 곳이 느리거나 막히면 자동으로 다음 서버로 넘어감
   const endpoints=[
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
-    'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+    ['아시아 서버','https://ovp.dresel.systems/api-as/interpreter'],
+    ['유럽 서버','https://overpass.private.coffee/api/interpreter'],
+    ['본 서버','https://overpass-api.de/api/interpreter'],
+    ['예비 서버','https://maps.vk.com/osm/tools/overpass/api/interpreter']
   ];
+  const PER=25000;   // 서버 한 곳당 최대 대기 시간
+  $('osm_goBtn').disabled=true;
+  const t0=Date.now(); let curName='';
+  const showWait=()=>{ $('osm_status').innerHTML='<span class="spin"></span>OpenStreetMap 조회 중… '+curName+' ('+Math.round((Date.now()-t0)/1000)+'초)'; };
+  const tick=setInterval(showWait,1000);
   let data=null, lastErr='';
-  for(const ep of endpoints){
+  for(let i=0;i<endpoints.length&&!data;i++){
+    curName=endpoints[i][0]+' '+(i+1)+'/'+endpoints.length; showWait();
+    const ac=new AbortController(); const to=setTimeout(()=>ac.abort(),PER);
     try{
-      const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(query)});
-      if(!res.ok){ lastErr='HTTP '+res.status; continue; }
-      data=await res.json(); break;
-    }catch(e){ lastErr=e.message; }
+      const res=await fetch(endpoints[i][1],{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(query),signal:ac.signal});
+      if(!res.ok){ lastErr=endpoints[i][0]+' 응답 오류('+res.status+')'; continue; }
+      const j=await res.json();
+      if(j&&Array.isArray(j.elements)) data=j; else lastErr=endpoints[i][0]+' 응답 형식 오류';
+    }catch(e){ lastErr=endpoints[i][0]+(e.name==='AbortError'?' 응답 없음('+(PER/1000)+'초 초과)':' 연결 실패'); }
+    finally{ clearTimeout(to); }
   }
+  clearInterval(tick);
   $('osm_goBtn').disabled=false;
 
   if(!data){
-    $('osm_status').innerHTML='<span style="color:var(--red)">조회 실패: '+lastErr+'</span><br>잠시 후 다시 시도하거나 반경·결과 수를 줄여보세요.';
+    $('osm_status').innerHTML='<span style="color:var(--red)">조회 실패: 공개 OSM 서버 '+endpoints.length+'곳이 모두 응답하지 않았습니다. (마지막: '+lastErr+')</span><br>공개 서버가 혼잡한 시간일 수 있습니다. 몇 분 뒤 다시 시도하거나 반경·결과 수를 줄여보세요.';
     return;
   }
 
