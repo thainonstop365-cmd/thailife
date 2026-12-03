@@ -184,9 +184,10 @@ body{background:
     <button class="btn btn-line btn-sm" onclick="document.getElementById('imp').click()">JSON 불러오기</button>
     <input type="file" id="imp" accept="application/json" style="display:none" onchange="importJSON(this)">
     <button class="btn btn-line btn-sm" onclick="changePw()">비밀번호 변경</button>
+    <button class="btn btn-line btn-sm" id="adminLogoutBtn" onclick="adminLogout()">로그아웃</button>
     <button class="btn btn-line btn-sm" id="secOsmBtn" onclick="setSection('osm')">🗺 OSM 임포터</button>
-    <a class="btn btn-line btn-sm" href="./community.html" style="text-decoration:none;display:inline-block">커뮤니티 →</a>
-    <a class="btn btn-line btn-sm" href="./index.html" style="text-decoration:none;display:inline-block">지도 →</a>
+    <a class="btn btn-line btn-sm" href="./index.html" style="text-decoration:none;display:inline-block">커뮤니티 →</a>
+    <a class="btn btn-line btn-sm" href="./map.html" style="text-decoration:none;display:inline-block">지도 →</a>
   </div>
 </header>
 
@@ -390,6 +391,7 @@ body{background:
     <button class="tab" id="ct-dm" onclick="commTab('dm')">✉️ 쪽지 <span id="dmBadge" style="display:none;background:#ff4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;margin-left:2px"></span></button>
     <button class="tab" id="ct-rooms" onclick="commTab('rooms')">💬 단톡방</button>
     <button class="tab" id="ct-support" onclick="commTab('support')">🎧 고객센터 설정</button>
+    <button class="tab" id="ct-logs" onclick="commTab('logs')">📜 관리 기록</button>
   </div>
   <div class="box" id="commBody"></div>
 </div>
@@ -601,6 +603,8 @@ function normLink(type,v){
   v=(v||'').trim(); if(!v) return '';
   if(type==='tel') return v.startsWith('tel:')?v:'tel:'+v.replace(/[^\d+]/g,'');
   if(type==='whatsapp'&&!/^https?:/.test(v)) return 'https://wa.me/'+v.replace(/[^\d]/g,'');
+  // LINE 아이디만 입력한 경우(주소가 아님) 친구추가 주소로 바꿔 줌
+  if(type==='line'&&!/^https?:/.test(v)&&v.indexOf('/')<0) return v.charAt(0)==='@'?'https://line.me/R/ti/p/'+encodeURIComponent(v):'https://line.me/ti/p/~'+encodeURIComponent(v.replace(/^~/,''));
   if(!/^https?:/.test(v)) return 'https://'+v;
   return v;
 }
@@ -746,6 +750,7 @@ async function setLevel(n,lv){
   try{ await TL.setLevel(n,v); }
   catch(e){ alert('등급 저장 실패: '+e.message); renderMembers(); return; }
   m[n].level=v; saveMembersA(m);
+  alog('등급 변경',n,'Lv'+v);
   toast(n+' 님 레벨: '+LEVELS[m[n].level][0]+' Lv'+m[n].level+' '+LEVELS[m[n].level][1]);
 }
 function saveMembersA(m){ cSS('tl_members',m); }
@@ -765,8 +770,8 @@ function setSection(s){
 }
 async function commTab(t){
   curCommTab=t;
-  ['stats','members','content','chat','coupon','booking','dm','rooms','support'].forEach(x=>document.getElementById('ct-'+x).classList.toggle('on',x===t));
-  await ({stats:renderStats,members:renderMembers,content:renderContent,chat:renderChatAdmin,coupon:renderCouponAdmin,booking:renderBookingAdmin,dm:renderDMAdmin,rooms:renderRoomsAdmin,support:renderSupportAdmin})[t]();
+  ['stats','members','content','chat','coupon','booking','dm','rooms','support','logs'].forEach(x=>document.getElementById('ct-'+x).classList.toggle('on',x===t));
+  await ({stats:renderStats,members:renderMembers,content:renderContent,chat:renderChatAdmin,coupon:renderCouponAdmin,booking:renderBookingAdmin,dm:renderDMAdmin,rooms:renderRoomsAdmin,support:renderSupportAdmin,logs:renderLogsAdmin})[t]();
 }
 
 /* --- 통계 --- */
@@ -908,55 +913,315 @@ async function dmToMember(nick){
     await TL.sendDMToMember(memberId, nick, txt.trim());
     toast(nick+' 님에게 쪽지를 보냈습니다 ✉️');
     // 쪽지 탭으로 이동해 대화 열기
-    _dmActive=memberId;
+    _dmActive=memberId; closeMember();
     commTab('dm');
   }catch(e){ alert('전송 실패: '+e.message); }
 }
 
+/* ===================================================================
+   관리자 확장 기능: 회원 상세·메모·차단 사유·비밀번호 초기화·닉네임 변경·
+   관리자 지정·내보내기·채팅 일시 중지·쪽지 관리·쿠폰 회수·관리 기록
+   =================================================================== */
+let memSearch='', memFilter='all', _adminIds=new Set(), _memNotes={}, _memOpen=null, _chatLock={on:false,msg:''};
+const q1=s=>esc2(String(s)).replace(/'/g,"\\'");
+function alog(action,target,detail){ try{ TL.adminLog(action,target,detail); }catch(e){} }
+const fmtDT=ts=>{ if(!ts) return '-'; const d=new Date(ts); return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+
+/* 회원·관리자 명단·메모를 서버에서 다시 불러옴 */
+async function reloadMembers(){
+  const ms=await TL.members();
+  _cache.tl_members={}; _cache.tl_users={};
+  ms.forEach(m=>{
+    _cache.tl_members[m.nick]={id:m.id,level:m.level,blocked:m.blocked,posts:m.posts,chats:m.chats,
+      logins:m.logins,joined:new Date(m.created_at).getTime(),lastSeen:new Date(m.last_seen).getTime(),regions:{}};
+    _cache.tl_users[m.nick]={name:m.name,phone:m.phone,email:'',joined:new Date(m.created_at).getTime()};
+  });
+  try{ _adminIds=new Set(await TL.adminIds()); }catch(e){ _adminIds=new Set(); }
+  try{ _memNotes=await TL.memberNotes(); }catch(e){ _memNotes={}; }
+}
+function memNote(n){ const u=membersA()[n]; return (u&&_memNotes[u.id])||{}; }
+function isAdminNick(n){ const u=membersA()[n]; return !!(u&&_adminIds.has(u.id)); }
+function memChatList(n){ return cS('tl_chat',[]).filter(c=>c.n===n); }
+function memPostList(n){ const out=[]; for(const k in CKEYS){ cS(CKEYS[k],[]).forEach(p=>{ if(p.author===n) out.push({board:k,p}); }); } return out.sort((a,b)=>b.p.ts-a.p.ts); }
+async function afterMemberChange(n){
+  try{ await reloadMembers(); }catch(e){}
+  if(curSection==='comm'&&curCommTab==='members') renderMembers();
+  if(_memOpen){ if(n&&membersA()[n]) await openMember(n); else closeMember(); }
+}
+
+/* --- 회원 관리 화면 --- */
 function renderMembers(){
-  const m=membersA();
-  const names=Object.keys(m).sort((a,b)=>(m[b].lastSeen||0)-(m[a].lastSeen||0));
+  const m=membersA(), all=Object.keys(m), week=Date.now()-7*864e5;
+  const cnt={all:all.length, blocked:all.filter(n=>m[n].blocked).length, admin:all.filter(isAdminNick).length, fresh:all.filter(n=>(m[n].joined||0)>week).length};
+  const chip=(k,lb)=>'<button class="tab'+(memFilter===k?' on':'')+'" onclick="memFilter=\''+k+'\';renderMembers()">'+lb+'<span class="n">'+cnt[k]+'</span></button>';
   document.getElementById('commBody').innerHTML=
   '<h3 style="margin-bottom:4px">👥 회원 관리</h3>'+
-  '<p class="hint">차단 시 글쓰기·채팅이 막히고 기존 글이 숨겨집니다. 탈퇴는 회원 기록을 삭제합니다.</p>'+
-  (names.length?'<div class="tblwrap"><table class="mtable"><thead><tr>'+
-  '<th>닉네임</th><th>레벨</th><th>실명</th><th>핸드폰</th><th>상태</th><th>가입</th><th>최근 접속</th><th>접속</th><th>게시글</th><th>채팅</th><th>활동 지역</th><th>관리</th></tr></thead><tbody>'+
+  '<p class="hint">닉네임을 누르면 회원 상세(활동 내역·메모·비밀번호 초기화·닉네임 변경·관리자 지정)가 열립니다. 차단하면 글쓰기·채팅이 막히고, 탈퇴는 계정을 삭제합니다.</p>'+
+  '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">'+
+  '<input id="memSearchIn" value="'+esc2(memSearch)+'" placeholder="🔍 닉네임·실명·핸드폰·메모 검색" style="flex:1;min-width:200px" oninput="memSearch=this.value;renderMemberRows()">'+
+  '<button class="btn btn-line btn-sm" onclick="exportMembersCSV()">📥 회원 목록 내보내기(엑셀)</button>'+
+  '<button class="btn btn-line btn-sm" onclick="refreshMembersNow()">↻ 새로고침</button></div>'+
+  '<div class="tabs" style="margin-bottom:10px">'+chip('all','전체')+chip('blocked','차단')+chip('admin','관리자')+chip('fresh','최근 7일 가입')+'</div>'+
+  '<div id="memRows"></div>';
+  renderMemberRows();
+}
+async function refreshMembersNow(){ await reloadMembers(); renderMembers(); toast('회원 목록을 새로 불러왔습니다'); }
+function renderMemberRows(){
+  const box=document.getElementById('memRows'); if(!box) return;
+  const m=membersA(), users=cS('tl_users',{}), week=Date.now()-7*864e5;
+  let names=Object.keys(m).sort((a,b)=>(m[b].lastSeen||0)-(m[a].lastSeen||0));
+  if(memFilter==='blocked') names=names.filter(n=>m[n].blocked);
+  else if(memFilter==='admin') names=names.filter(isAdminNick);
+  else if(memFilter==='fresh') names=names.filter(n=>(m[n].joined||0)>week);
+  const kw=memSearch.trim().toLowerCase();
+  if(kw) names=names.filter(n=>{ const a=users[n]||{}; return (n+' '+(a.name||'')+' '+(a.phone||'')+' '+(memNote(n).memo||'')).toLowerCase().includes(kw); });
+  if(!names.length){ box.innerHTML='<div class="empty">조건에 맞는 회원이 없습니다.</div>'; return; }
+  box.innerHTML='<div class="tblwrap"><table class="mtable"><thead><tr>'+
+  '<th>닉네임</th><th>레벨</th><th>실명</th><th>핸드폰</th><th>상태</th><th>가입</th><th>최근 접속</th><th>접속</th><th>게시글</th><th>채팅</th><th>관리</th></tr></thead><tbody>'+
   names.map(n=>{
-    const u=m[n];
-    const acct=cS('tl_users',{})[n]||{};
-    const regs=Object.entries(u.regions||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', ')||'-';
-    const lv=u.level||1;
-    return '<tr><td><b>'+esc2(n)+'</b></td>'+
-    '<td><select onchange="setLevel(\''+esc2(n).replace(/'/g,"\\'")+'\',this.value)" '+
+    const u=m[n], acct=users[n]||{}, lv=u.level||1, note=memNote(n), adm=isAdminNick(n);
+    return '<tr><td><a href="#" onclick="openMember(\''+q1(n)+'\');return false" style="color:var(--ink);font-weight:800;text-decoration:underline dotted">'+esc2(n)+'</a>'+
+      (adm?' <span title="관리자">👑</span>':'')+(note.memo?' <span title="'+esc2(note.memo)+'">📝</span>':'')+'</td>'+
+    '<td><select onchange="setLevel(\''+q1(n)+'\',this.value)" '+
     'style="background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:5px 6px;font-size:11.5px;font-family:inherit">'+
     [1,2,3,4,5].map(l=>'<option value="'+l+'"'+(l===lv?' selected':'')+'>'+LEVELS[l][0]+' Lv'+l+' '+LEVELS[l][1]+'</option>').join('')+
     '</select></td>'+
     '<td>'+esc2(acct.name||'-')+'</td>'+
     '<td style="white-space:nowrap">'+esc2(acct.phone||'-')+'</td>'+
-    
-    '<td>'+(u.blocked?'<span class="pill no">차단</span>':'<span class="pill ok">정상</span>')+'</td>'+
+    '<td>'+(u.blocked?'<span class="pill no" title="'+esc2(note.block_reason||'')+'">차단</span>'+(note.block_reason?'<div style="font-size:10.5px;color:var(--sub);max-width:130px">'+esc2(note.block_reason)+'</div>':''):'<span class="pill ok">정상</span>')+'</td>'+
     '<td>'+new Date(u.joined).toLocaleDateString('ko-KR')+'</td>'+
     '<td>'+ago(u.lastSeen)+'</td>'+
-    '<td>'+(u.logins||0)+'회</td><td>'+(u.posts||0)+'</td><td>'+(u.chats||0)+'</td>'+
-    '<td style="font-size:11.5px;color:var(--sub)">'+esc2(regs)+'</td>'+
+    '<td>'+(u.logins||0)+'회</td><td>'+memPostList(n).length+'</td><td>'+memChatList(n).length+'</td>'+
     '<td style="white-space:nowrap">'+
-      '<button class="btn btn-gold btn-sm" onclick="dmToMember(\''+esc2(n).replace(/'/g,"\\'")+'\')">✉️ 쪽지</button> '+
-      '<button class="btn btn-sm '+(u.blocked?'btn-green':'btn-red')+'" onclick="toggleBlock(\''+esc2(n).replace(/'/g,"\\'")+'\')">'+(u.blocked?'차단 해제':'차단')+'</button> '+
-      '<button class="btn btn-red btn-sm" onclick="kickMember(\''+esc2(n).replace(/'/g,"\\'")+'\')">탈퇴</button>'+
+      '<button class="btn btn-line btn-sm" onclick="openMember(\''+q1(n)+'\')">상세</button> '+
+      '<button class="btn btn-gold btn-sm" onclick="dmToMember(\''+q1(n)+'\')">✉️ 쪽지</button> '+
+      '<button class="btn btn-sm '+(u.blocked?'btn-green':'btn-red')+'" onclick="toggleBlock(\''+q1(n)+'\')">'+(u.blocked?'차단 해제':'차단')+'</button> '+
+      '<button class="btn btn-red btn-sm" onclick="kickMember(\''+q1(n)+'\')">탈퇴</button>'+
     '</td></tr>';
-  }).join('')+'</tbody></table></div>'
-  :'<div class="empty">아직 회원이 없습니다.<br>커뮤니티에서 닉네임을 만들면 자동으로 등록됩니다.</div>');
+  }).join('')+'</tbody></table></div>';
 }
+
+/* --- 회원 목록 내보내기 (엑셀에서 열리는 CSV) --- */
+function exportMembersCSV(){
+  const m=membersA(), users=cS('tl_users',{});
+  const rows=[['닉네임','실명','핸드폰','레벨','상태','관리자','가입일','최근 접속','접속 횟수','게시글 수','채팅 수','차단 사유','관리자 메모']];
+  Object.keys(m).sort().forEach(n=>{ const u=m[n], a=users[n]||{}, note=memNote(n);
+    rows.push([n,a.name||'',a.phone?'="'+a.phone+'"':'','Lv'+(u.level||1),u.blocked?'차단':'정상',isAdminNick(n)?'관리자':'',fmtDT(u.joined),fmtDT(u.lastSeen),u.logins||0,memPostList(n).length,memChatList(n).length,note.block_reason||'',note.memo||'']); });
+  const csv='﻿'+rows.map(r=>r.map(v=>{ const s=String(v==null?'':v); return /^="/.test(s)?s:'"'+s.replace(/"/g,'""')+'"'; }).join(',')).join('\r\n');
+  const d=new Date(), name='thailife-members-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.csv';
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  window._lastCSV=csv;
+  alog('회원 목록 내보내기','',(rows.length-1)+'명');
+  toast((rows.length-1)+'명의 회원 목록을 내려받았습니다');
+}
+
+/* --- 회원 상세 --- */
+function closeMember(){ const md=document.getElementById('memModal'); if(md) md.style.display='none'; _memOpen=null; }
+async function openMember(n){
+  const u=membersA()[n]; if(!u){ alert('회원을 찾을 수 없습니다.'); return; }
+  _memOpen=n;
+  let md=document.getElementById('memModal');
+  if(!md){
+    md=document.createElement('div'); md.id='memModal';
+    md.style.cssText='position:fixed;inset:0;background:rgba(10,14,20,.74);z-index:3000;display:none;align-items:flex-start;justify-content:center;padding:26px 12px;overflow-y:auto';
+    md.onclick=e=>{ if(e.target===md) closeMember(); };
+    md.innerHTML='<div id="memBody" class="box" style="max-width:740px;width:100%;margin:0 auto"></div>';
+    document.body.appendChild(md);
+  }
+  const a=cS('tl_users',{})[n]||{}, note=memNote(n), adm=isAdminNick(n), self=(TL.nick()===n);
+  let coupons=[]; try{ coupons=(await TL.allCoupons()).filter(c=>c.nick===n); }catch(e){}
+  if(_memOpen!==n) return;
+  const posts=memPostList(n), chats=memChatList(n).slice(-20).reverse();
+  const row=(k,v)=>'<div style="display:flex;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px"><span style="color:var(--sub);width:86px;flex-shrink:0">'+k+'</span><span style="flex:1;word-break:break-all">'+v+'</span></div>';
+  const sec=t=>'<div style="font-size:13px;font-weight:800;color:var(--gold);margin:16px 0 7px">'+t+'</div>';
+  document.getElementById('memBody').innerHTML=
+  '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h3 style="margin:0;flex:1">👤 '+esc2(n)+(adm?' <span class="pill ok">👑 관리자</span>':'')+(u.blocked?' <span class="pill no">차단</span>':'')+'</h3>'+
+  '<button class="btn btn-line btn-sm" onclick="closeMember()">닫기 ✕</button></div>'+
+  row('실명',esc2(a.name||'-'))+row('핸드폰',esc2(a.phone||'-'))+row('레벨','Lv'+(u.level||1)+' '+LEVELS[u.level||1][1])+
+  row('가입일',fmtDT(u.joined))+row('최근 접속',fmtDT(u.lastSeen)+' ('+ago(u.lastSeen)+')')+row('접속 횟수',(u.logins||0)+'회')+
+  (u.blocked?row('차단 사유',esc2(note.block_reason||'(사유 없음)')+(note.blocked_at?' · '+fmtDT(note.blocked_at):'')):'')+
+  sec('🛠 관리')+
+  '<div style="display:flex;gap:7px;flex-wrap:wrap">'+
+    '<button class="btn btn-gold btn-sm" onclick="dmToMember(\''+q1(n)+'\')">✉️ 쪽지 보내기</button>'+
+    '<button class="btn btn-line btn-sm" onclick="viewMemberDM(\''+q1(n)+'\')">💌 쪽지 내역 보기</button>'+
+    '<button class="btn btn-sm '+(u.blocked?'btn-green':'btn-red')+'" onclick="toggleBlock(\''+q1(n)+'\')">'+(u.blocked?'차단 해제':'차단')+'</button>'+
+    ((!adm||self)?'<button class="btn btn-line btn-sm" onclick="resetMemberPw(\''+q1(n)+'\')">🔑 비밀번호 초기화</button>':'')+
+    '<button class="btn btn-line btn-sm" onclick="renameMember(\''+q1(n)+'\')">✏️ 닉네임 변경</button>'+
+    (adm?(self?'':'<button class="btn btn-line btn-sm" onclick="setAdminFlag(\''+q1(n)+'\',false)">👑 관리자 해제</button>')
+        :'<button class="btn btn-line btn-sm" onclick="setAdminFlag(\''+q1(n)+'\',true)">👑 관리자로 지정</button>')+
+    (adm?'':'<button class="btn btn-red btn-sm" onclick="kickMember(\''+q1(n)+'\')">탈퇴 처리</button>')+
+  '</div>'+
+  sec('📝 관리자 메모 <span style="font-weight:500;color:var(--sub);font-size:11px">(관리자만 볼 수 있습니다)</span>')+
+  '<textarea id="memMemo" rows="3" style="width:100%" placeholder="예: 단골 손님, 예약 노쇼 1회, 제휴 문의 이력 등">'+esc2(note.memo||'')+'</textarea>'+
+  '<div style="margin-top:7px"><button class="btn btn-gold btn-sm" onclick="saveMemo(\''+q1(n)+'\')">메모 저장</button></div>'+
+  sec('📄 작성한 글 '+posts.length+'개')+
+  (posts.length?posts.slice(0,30).map(x=>'<div class="item" style="padding:8px 10px"><div class="item-top"><div class="item-name" style="font-size:12.5px">['+esc2(CLB[x.board]||x.board)+'] '+esc2(x.p.title||x.p.cap||'(제목 없음)')+'</div>'+
+    '<div class="item-btns"><small style="color:var(--sub)">'+ago(x.p.ts)+'</small> <button class="btn btn-red btn-sm" onclick="delMemberPost(\''+x.board+'\','+x.p.ts+',\''+q1(n)+'\')">삭제</button></div></div></div>').join('')
+    :'<div style="color:var(--sub);font-size:12px">작성한 글이 없습니다.</div>')+
+  sec('💬 최근 채팅 '+chats.length+'개')+
+  (chats.length?chats.map(c=>'<div class="item" style="padding:8px 10px"><div class="item-top"><div class="item-name" style="font-size:12.5px;font-weight:500">'+esc2(c.t.slice(0,90))+'</div>'+
+    '<div class="item-btns"><small style="color:var(--sub)">'+ago(c.ts)+'</small> <button class="btn btn-red btn-sm" onclick="delMemberChat('+c.ts+',\''+q1(n)+'\')">삭제</button></div></div></div>').join('')
+    :'<div style="color:var(--sub);font-size:12px">채팅 기록이 없습니다.</div>')+
+  sec('🎟 받은 쿠폰 '+coupons.length+'개')+
+  (coupons.length?coupons.map(c=>'<div style="font-size:12.5px;padding:4px 0">'+esc2(c.title)+(c.partner?' · '+esc2(c.partner):'')+' — '+(c.used?'<b style="color:var(--green)">사용완료</b>':'미사용')+'</div>').join('')
+    :'<div style="color:var(--sub);font-size:12px">받은 쿠폰이 없습니다.</div>');
+  md.style.display='flex'; md.scrollTop=0;
+}
+function viewMemberDM(n){ const u=membersA()[n]; if(!u) return; _dmActive=u.id; closeMember(); commTab('dm'); }
+async function saveMemo(n){
+  const u=membersA()[n]; if(!u) return;
+  const memo=document.getElementById('memMemo').value.trim();
+  try{ await TL.saveMemberNote(u.id,{memo}); }catch(e){ alert('메모 저장 실패: '+e.message); return; }
+  alog('회원 메모',n,memo.slice(0,80));
+  toast('메모를 저장했습니다'); await afterMemberChange(n);
+}
+async function resetMemberPw(n){
+  const np=prompt(n+' 님의 새 비밀번호를 입력하세요 (6자 이상).\n변경 후 회원에게 직접 알려주세요.'); if(!np) return;
+  if(np.length<6){ alert('6자 이상 입력해주세요.'); return; }
+  if(!confirm(n+' 님의 비밀번호를 바꿉니다. 기존 비밀번호로는 로그인할 수 없게 됩니다. 계속할까요?')) return;
+  try{ await TL.resetPassword(n,np); }catch(e){ alert('비밀번호 초기화 실패: '+e.message); return; }
+  alog('비밀번호 초기화',n,'');
+  alert(n+' 님의 비밀번호를 변경했습니다.\n새 비밀번호를 회원에게 알려주세요.');
+}
+async function renameMember(n){
+  const nn=prompt(n+' 님의 새 닉네임 (2~20자).\n작성한 글·채팅·쿠폰·쪽지의 닉네임도 함께 바뀝니다.',n); if(nn===null) return;
+  const v=nn.trim(); if(!v||v===n) return;
+  try{ await TL.renameMember(n,v); }catch(e){ alert('닉네임 변경 실패: '+e.message); return; }
+  alog('닉네임 변경',n,'→ '+v);
+  for(const b of ['meet','news','food','partner','gallery']) await reloadBoard(b);
+  await reloadChat();
+  toast('닉네임을 "'+v+'"(으)로 변경했습니다'); await afterMemberChange(v);
+}
+async function setAdminFlag(n,on){
+  if(!confirm(on?(n+' 님을 관리자로 지정할까요?\n이 관리자 페이지의 모든 기능을 사용할 수 있게 됩니다.'):(n+' 님의 관리자 권한을 해제할까요?'))) return;
+  try{ await TL.setAdmin(n,on); }catch(e){ alert('관리자 설정 실패: '+e.message); return; }
+  alog(on?'관리자 지정':'관리자 해제',n,'');
+  toast(on?n+' 님을 관리자로 지정했습니다':n+' 님의 관리자 권한을 해제했습니다'); await afterMemberChange(n);
+}
+async function delMemberPost(board,ts,n){
+  if(!confirm('이 글을 삭제할까요?')) return;
+  const p=cS(CKEYS[board],[]).find(x=>x.ts===ts);
+  try{ if(p&&p.id!=null) await TL.postDelete(p.id); }catch(e){ alert('삭제 실패: '+e.message); return; }
+  alog('게시글 삭제',n,(p&&(p.title||p.cap)||'').slice(0,60));
+  await reloadBoard(board); toast('삭제되었습니다'); await afterMemberChange(n);
+}
+async function delMemberChat(ts,n){
+  const c=cS('tl_chat',[]).find(x=>x.ts===ts);
+  try{ if(c&&c.id!=null) await TL.chatDelete(c.id); }catch(e){ alert('삭제 실패: '+e.message); return; }
+  alog('채팅 삭제',n,(c&&c.t||'').slice(0,60));
+  await reloadChat(); toast('삭제되었습니다'); await afterMemberChange(n);
+}
+
+/* --- 차단 / 차단 해제 (사유 기록) --- */
 async function toggleBlock(n){
   const m=membersA(); if(!m[n]) return;
   const next=!m[n].blocked;
-  try{ await TL.setBlocked(n,next); }
-  catch(e){ alert('차단 설정 저장 실패: '+e.message); return; }
+  if(next&&isAdminNick(n)){ alert('관리자 계정은 차단할 수 없습니다. 먼저 관리자 지정을 해제하세요.'); return; }
+  let reason='';
+  if(next){
+    reason=prompt(n+' 님을 차단합니다.\n차단 사유를 입력하세요. (회원 본인에게 표시됩니다 · 비워도 됩니다)','');
+    if(reason===null) return;
+    reason=reason.trim();
+  }
+  try{
+    await TL.setBlocked(n,next);
+    await TL.saveMemberNote(m[n].id,{block_reason:next?reason:'',blocked_at:next?new Date().toISOString():null});
+  }catch(e){ alert('차단 설정 저장 실패: '+e.message); return; }
+  alog(next?'회원 차단':'차단 해제',n,reason);
   m[n].blocked=next; saveMembersA(m);
-  toast(n+' 님을 '+(m[n].blocked?'차단했습니다':'차단 해제했습니다'));
-  renderMembers();
+  toast(n+' 님을 '+(next?'차단했습니다':'차단 해제했습니다'));
+  await afterMemberChange(n);
 }
+
+/* --- 채팅 일시 중지 --- */
+function chatLockHtml(){
+  const on=!!(_chatLock&&_chatLock.on);
+  return '<div style="background:var(--panel2);border:1px solid '+(on?'var(--red)':'var(--line)')+';border-radius:12px;padding:13px;margin:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+
+    '<div style="flex:1;min-width:220px"><b style="font-size:13.5px">'+(on?'🔒 채팅 일시 중지 중':'💬 채팅 정상 운영 중')+'</b>'+
+    '<div style="color:var(--sub);font-size:11.5px;margin-top:3px">'+(on?'회원은 채팅·답글을 쓸 수 없습니다(읽기는 가능). 관리자 공지는 계속 올릴 수 있습니다.'+(_chatLock.msg?' · 안내: '+esc2(_chatLock.msg):''):'분쟁·도배가 심할 때 전체 채팅을 잠시 멈출 수 있습니다.')+'</div></div>'+
+    '<button class="btn btn-sm '+(on?'btn-green':'btn-red')+'" id="chatLockBtn" onclick="toggleChatLock()">'+(on?'채팅 다시 열기':'채팅 일시 중지')+'</button></div>';
+}
+async function toggleChatLock(){
+  const on=!(_chatLock&&_chatLock.on); let msg='';
+  if(on){ msg=prompt('전체 채팅을 일시 중지합니다.\n회원에게 보여줄 안내 문구 (비워도 됩니다)','잠시 후 다시 이용해주세요'); if(msg===null) return; msg=msg.trim(); }
+  try{ await TL.setChatLock(on,msg); }catch(e){ alert('저장 실패: '+e.message); return; }
+  _chatLock={on,msg}; alog(on?'채팅 일시 중지':'채팅 재개','',msg);
+  toast(on?'채팅을 일시 중지했습니다':'채팅을 다시 열었습니다'); renderChatAdmin();
+}
+
+/* --- 쪽지: 개별 삭제 · 전체 발송 · 검색 --- */
+let dmSearch='';
+async function delDMMsg(id){
+  if(!confirm('이 쪽지 1건을 삭제할까요? (회원 화면에서도 사라집니다)')) return;
+  try{ await TL.dmDelete(id); }catch(e){ alert('삭제 실패: '+e.message); return; }
+  alog('쪽지 삭제','',''); toast('삭제되었습니다'); await renderDMAdmin();
+}
+async function broadcastDM(){
+  const m=membersA(), targets=Object.keys(m).filter(n=>!isAdminNick(n));
+  if(!targets.length){ alert('보낼 회원이 없습니다.'); return; }
+  const txt=prompt('전체 회원 '+targets.length+'명에게 보낼 쪽지 내용을 입력하세요.'); if(!txt||!txt.trim()) return;
+  if(!confirm(targets.length+'명 모두에게 쪽지를 보냅니다. 계속할까요?')) return;
+  let ok=0; toast('발송 중…');
+  for(const n of targets){ try{ await TL.sendDMToMember(m[n].id,n,txt.trim()); ok++; }catch(e){} }
+  alog('전체 쪽지',ok+'명',txt.trim().slice(0,80));
+  toast(ok+'명에게 쪽지를 보냈습니다'); await renderDMAdmin();
+}
+
+/* --- 쿠폰 회수 · 보낸 전체 알림 관리 --- */
+async function delCoupon(id){
+  if(!confirm('이 쿠폰을 회수(삭제)할까요? 회원의 쿠폰함에서 사라집니다.')) return;
+  try{ await TL.couponDelete(id); }catch(e){ alert('회수 실패: '+e.message); return; }
+  alog('쿠폰 회수','',''); toast('쿠폰을 회수했습니다'); await renderCouponAdmin();
+}
+async function renderSentNotices(){
+  const body=document.getElementById('commBody'); if(!body||curCommTab!=='coupon') return;
+  let list=[]; try{ list=await TL.sentNotices(30); }catch(e){}
+  const old=document.getElementById('sentNoticeBox'); if(old) old.remove();
+  const box=document.createElement('div'); box.id='sentNoticeBox'; box.style.cssText='margin-top:18px';
+  box.innerHTML='<h3 style="font-size:14px;margin-bottom:6px">📣 보낸 전체 알림 <span style="color:var(--sub);font-weight:500;font-size:12px">'+list.length+'건</span></h3>'+
+    '<p class="hint" style="margin-bottom:8px">잘못 보낸 전체 알림은 여기서 삭제하면 회원 알림함에서도 사라집니다.</p>'+
+    (list.length?list.map(x=>'<div class="item" style="padding:9px 11px"><div class="item-top"><div class="item-name" style="font-size:12.5px">'+esc2(x.icon||'📣')+' '+esc2(x.title)+'</div>'+
+      '<div class="item-btns"><small style="color:var(--sub)">'+fmtDT(x.created_at)+'</small> <button class="btn btn-red btn-sm" onclick="delSentNotice('+x.id+')">삭제</button></div></div>'+
+      (x.body?'<div class="item-tip" style="font-size:12px;white-space:pre-wrap">'+esc2(x.body)+'</div>':'')+'</div>').join('')
+      :'<div class="empty" style="padding:14px">보낸 전체 알림이 없습니다.</div>');
+  body.appendChild(box);
+}
+async function delSentNotice(id){
+  if(!confirm('이 전체 알림을 삭제할까요?')) return;
+  try{ await TL.adminInboxDelete(id); }catch(e){ alert('삭제 실패: '+e.message); return; }
+  alog('전체 알림 삭제','',''); toast('삭제되었습니다'); await renderSentNotices();
+}
+
+/* --- 관리 기록 --- */
+let logSearch='', _logs=[];
+async function renderLogsAdmin(){
+  const body=document.getElementById('commBody');
+  body.innerHTML='<div style="padding:24px;text-align:center;color:var(--sub)">불러오는 중…</div>';
+  try{ _logs=await TL.adminLogs(300); }catch(e){ _logs=[]; }
+  body.innerHTML='<h3 style="margin-bottom:4px">📜 관리 기록</h3>'+
+    '<p class="hint">관리자가 한 주요 작업(차단·탈퇴·등급 변경·비밀번호 초기화·삭제·발송 등)이 자동으로 남습니다. 기록은 수정하거나 지울 수 없습니다.</p>'+
+    '<input id="logSearchIn" value="'+esc2(logSearch)+'" placeholder="🔍 관리자·작업·대상 검색" style="width:100%;margin-bottom:10px" oninput="logSearch=this.value;renderLogRows()">'+
+    '<div id="logRows"></div>';
+  renderLogRows();
+}
+function renderLogRows(){
+  const box=document.getElementById('logRows'); if(!box) return;
+  const kw=logSearch.trim().toLowerCase();
+  const list=_logs.filter(l=>!kw||(l.admin_nick+' '+l.action+' '+(l.target||'')+' '+(l.detail||'')).toLowerCase().includes(kw));
+  box.innerHTML=list.length?'<div class="tblwrap"><table class="mtable"><thead><tr><th>시각</th><th>관리자</th><th>작업</th><th>대상</th><th>내용</th></tr></thead><tbody>'+
+    list.map(l=>'<tr><td style="white-space:nowrap">'+fmtDT(l.created_at)+'</td><td>'+esc2(l.admin_nick)+'</td><td><b>'+esc2(l.action)+'</b></td><td>'+esc2(l.target||'')+'</td><td style="font-size:12px;color:var(--sub)">'+esc2(l.detail||'')+'</td></tr>').join('')+
+    '</tbody></table></div>':'<div class="empty">'+(kw?'검색 결과가 없습니다.':'아직 기록이 없습니다.')+'</div>';
+}
+
+/* --- 관리자 로그아웃 --- */
+async function adminLogout(){
+  if(!confirm('관리자 페이지에서 로그아웃할까요?')) return;
+  try{ await TL.signOut(); }catch(e){}
+  location.reload();
+}
+
 async function kickMember(n){
+  if(isAdminNick(n)){ alert('관리자 계정은 탈퇴 처리할 수 없습니다. 먼저 관리자 지정을 해제하세요.'); return; }
   if(!confirm(n+' 님을 탈퇴 처리할까요?\n계정이 삭제되어 다시 로그인할 수 없습니다.')) return;
   const wipe=confirm('작성한 게시글·채팅도 함께 삭제할까요?\n(취소를 누르면 글은 남기고 계정만 삭제합니다)');
   try{ await TL.kickMember(n,wipe); }
@@ -966,7 +1231,8 @@ async function kickMember(n){
   // 서버 기준으로 다시 불러와 화면과 일치시킴
   for(const b of ['meet','news','food','partner','gallery']) await reloadBoard(b);
   await reloadChat();
-  toast(n+' 님을 탈퇴 처리했습니다'); renderMembers();
+  alog('회원 탈퇴',n,wipe?'글·채팅 함께 삭제':'계정만 삭제');
+  toast(n+' 님을 탈퇴 처리했습니다'); closeMember(); await afterMemberChange(null);
 }
 
 /* --- 게시글 관리 --- */
@@ -1222,6 +1488,7 @@ async function delContent(ts){
   const p=cS(CKEYS[contentBoard],[]).find(x=>x.ts===ts);
   try{
     if(p&&p.id!=null) await TL.postDelete(p.id);
+    alog('게시글 삭제',(p&&p.author)||'',(CLB[contentBoard]||'')+' · '+((p&&(p.title||p.cap))||'').slice(0,60));
     toast('삭제되었습니다'); await reloadBoard(contentBoard); renderContent();
   }catch(e){ alert(e.message); }
 }
@@ -1334,9 +1601,11 @@ async function renderCouponAdmin(){
         (c.used
           ? '<span style="font-size:11.5px;color:var(--green);font-weight:700">사용완료</span> <button class="btn btn-line btn-sm" onclick="toggleCoupon('+c.id+',false)">사용취소</button>'
           : '<button class="btn btn-gold btn-sm" onclick="toggleCoupon('+c.id+',true)">✔ 사용 확인 처리</button>')+
+        ' <button class="btn btn-red btn-sm" onclick="delCoupon('+c.id+')">회수</button>'+
         '</div></div>';
       }).join('');
   })()+'</div>';
+  await renderSentNotices();
 }
 /* 쿠폰 사용 여부 토글 (관리자) */
 
@@ -1379,6 +1648,7 @@ async function sendCoupon(){
       await TL.couponSend(targets[i],{title,partner,descr:desc,code});
     }
     document.getElementById('cpTitle').value=''; document.getElementById('cpDesc').value=''; document.getElementById('cpCode').value='';
+    alog('쿠폰 발송',target==='@all'?'전체 '+targets.length+'명':target,title);
     toast(targets.length>1?targets.length+'명에게 쿠폰을 발송했습니다 🎁':targets[0]+' 님에게 쿠폰을 보냈습니다 🎁');
     await renderCouponAdmin();
   }catch(e){ alert('발송 실패: '+e.message); }
@@ -1390,7 +1660,9 @@ async function sendNotifA(){
   try{ await pushNotifA(target,'📣',title,document.getElementById('ntBody').value.trim()); }
   catch(e){ alert('알림 발송 실패: '+e.message); return; }
   document.getElementById('ntTitle').value=''; document.getElementById('ntBody').value='';
+  alog('알림 발송',target==='@all'?'전체 회원':target,title);
   toast(target==='@all'?'전체 회원에게 알림을 보냈습니다':target+' 님에게 알림을 보냈습니다');
+  await renderSentNotices();
 }
 async function clearAdminInbox(){
   if(!confirm('관리자 수신함을 비울까요? (예약·문의 접수 내역도 함께 지워집니다)')) return;
@@ -1416,20 +1688,25 @@ async function renderDMAdmin(){
     threads[m.member_id].last=m;
     if(!m.from_admin && !m.read_by_admin) threads[m.member_id].unread++;
   });
-  const list=Object.values(threads).sort((x,y)=>new Date(y.last.created_at)-new Date(x.last.created_at));
+  const listAll=Object.values(threads).sort((x,y)=>new Date(y.last.created_at)-new Date(x.last.created_at));
+  const dkw=dmSearch.trim().toLowerCase();
+  const list=dkw?listAll.filter(t=>(t.nick+' '+t.msgs.map(m=>m.text).join(' ')).toLowerCase().includes(dkw)):listAll;
   const when=ts=>{ const d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
 
   box.innerHTML=
     '<div style="margin-bottom:12px"><h3 style="font-size:15px;margin-bottom:4px">✉️ 1:1 쪽지 관리</h3>'+
     '<p class="hint" style="margin-bottom:0">회원과 주고받은 비공개 대화입니다. 왼쪽에서 회원을 선택하면 대화가 열립니다. 새 회원에게 먼저 보내려면 아래 "새 쪽지" 버튼을 누르세요.</p></div>'+
-    '<div style="margin-bottom:12px"><button class="btn btn-gold btn-sm" onclick="newDMPrompt()">✏️ 새 쪽지 보내기</button></div>'+
+    '<div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn btn-gold btn-sm" onclick="newDMPrompt()">✏️ 새 쪽지 보내기</button>'+
+    '<button class="btn btn-line btn-sm" id="dmBroadcastBtn" onclick="broadcastDM()">📣 전체 회원에게 쪽지</button>'+
+    '<input id="dmSearchIn" value="'+esc2(dmSearch)+'" placeholder="🔍 닉네임·쪽지 내용 검색 후 Enter" style="flex:1;min-width:180px" onkeydown="if(event.key===\'Enter\'){dmSearch=this.value;renderDMAdmin()}">'+
+    (dmSearch?'<button class="btn btn-line btn-sm" onclick="dmSearch=\'\';renderDMAdmin()">검색 해제</button>':'')+'</div>'+
     '<div style="display:grid;grid-template-columns:230px 1fr;gap:14px;align-items:start" id="dmGrid">'+
     '<div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;max-height:60vh;overflow-y:auto">'+
     (list.length?list.map(t=>
       '<div onclick="openDMThread(\''+t.id+'\',\''+esc2(t.nick).replace(/\x27/g,"")+'\')" style="padding:11px 13px;border-bottom:1px solid var(--line);cursor:pointer;'+(_dmActive===t.id?'background:var(--panel2)':'')+'">'+
       '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px">'+esc2(t.nick)+'</b>'+(t.unread?'<span style="background:#ff4444;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:800">'+t.unread+'</span>':'')+'</div>'+
       '<div style="font-size:11px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(t.last.from_admin?'나: ':'')+esc2(t.last.text)+'</div>'+
-      '</div>').join(''):'<div class="empty" style="padding:20px;font-size:12px">아직 대화가 없습니다.</div>')+
+      '</div>').join(''):'<div class="empty" style="padding:20px;font-size:12px">'+(dkw?'검색 결과가 없습니다.':'아직 대화가 없습니다.')+'</div>')+
     '</div>'+
     '<div id="dmConvo" style="border:1px solid var(--line);border-radius:12px;min-height:400px;display:flex;flex-direction:column">'+
     '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:13px;padding:40px">← 왼쪽에서 회원을 선택하세요</div>'+
@@ -1455,9 +1732,9 @@ async function openDMThread(memberId, nick){
     msgs.map(m=>{
       const t2=when(m.created_at);
       if(m.from_admin){
-        return '<div style="display:flex;justify-content:flex-end;margin-bottom:11px"><div style="max-width:76%;text-align:right"><div style="background:var(--gold);color:#3a2408;padding:8px 12px;border-radius:14px 3px 14px 14px;font-size:13px;line-height:1.5;white-space:pre-wrap;text-align:left;display:inline-block">'+esc2(m.text)+'</div><div style="font-size:9.5px;color:var(--sub);margin-top:3px">나 · '+t2+(m.read_by_member?' · 읽음':'')+'</div></div></div>';
+        return '<div style="display:flex;justify-content:flex-end;margin-bottom:11px"><div style="max-width:76%;text-align:right"><div style="background:var(--gold);color:#3a2408;padding:8px 12px;border-radius:14px 3px 14px 14px;font-size:13px;line-height:1.5;white-space:pre-wrap;text-align:left;display:inline-block">'+esc2(m.text)+'</div><div style="font-size:9.5px;color:var(--sub);margin-top:3px">나 · '+t2+(m.read_by_member?' · 읽음':'')+' · <a href="#" class="dmdel" onclick="delDMMsg('+m.id+');return false" style="color:var(--red)">삭제</a></div></div></div>';
       }
-      return '<div style="display:flex;margin-bottom:11px"><div style="max-width:76%"><div style="background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:8px 12px;border-radius:3px 14px 14px 14px;font-size:13px;line-height:1.5;white-space:pre-wrap">'+esc2(m.text)+'</div><div style="font-size:9.5px;color:var(--sub);margin-top:3px">'+esc2(nick)+' · '+t2+'</div></div></div>';
+      return '<div style="display:flex;margin-bottom:11px"><div style="max-width:76%"><div style="background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:8px 12px;border-radius:3px 14px 14px 14px;font-size:13px;line-height:1.5;white-space:pre-wrap">'+esc2(m.text)+'</div><div style="font-size:9.5px;color:var(--sub);margin-top:3px">'+esc2(nick)+' · '+t2+' · <a href="#" class="dmdel" onclick="delDMMsg('+m.id+');return false" style="color:var(--red)">삭제</a></div></div></div>';
     }).join('')+
     '</div>'+
     '<div style="display:flex;gap:8px;padding:11px;border-top:1px solid var(--line)">'+
@@ -1506,6 +1783,7 @@ async function deleteDMThread(memberId, nick){
   try{
     await TL.deleteDMThread(memberId);
     _dmActive=null;
+    alog('쪽지 대화 삭제',nick,'');
     toast('대화를 삭제했습니다');
     await renderDMAdmin();
   }catch(e){ alert('삭제 실패: '+e.message); }
@@ -1711,6 +1989,8 @@ function renderChatAdmin(){
   document.getElementById('commBody').innerHTML=
   '<h3 style="margin-bottom:4px">💬 채팅 관리</h3>'+
 
+  chatLockHtml()+
+
   /* 공지 배포 */
   '<div style="background:linear-gradient(135deg,#2b2210,#25324a);border:1px solid var(--gold);border-radius:12px;padding:14px;margin:12px 0">'+
   '<b style="font-size:13.5px;color:var(--gold)">📢 공지사항 배포</b>'+
@@ -1765,6 +2045,7 @@ async function sendNotice(){
   try{
     await TL.chatSend(txt,{notice:true,isAdmin:true});
     ta.value='';
+    alog('공지 배포','',txt.slice(0,80));
     toast('공지가 채팅방에 배포되었습니다 📢');
     await reloadChat(); refreshChatList();
   }catch(e){ alert('공지 배포 실패: '+e.message); }
@@ -1821,6 +2102,7 @@ async function delUserChat(){
   if(!n){ alert('회원을 선택해주세요.'); return; }
   if(!confirm(n+' 님의 채팅 메시지를 전부 삭제할까요?')) return;
   try{ await TL.chatDeleteByNick(n); }catch(e){} _cache.tl_chat=cS('tl_chat',[]).filter(c=>c.n!==n);
+  alog('회원 채팅 일괄 삭제',n,'');
   toast(n+' 님의 메시지를 삭제했습니다'); renderChatAdmin();
 }
 async function reloadChat(){
@@ -1837,6 +2119,7 @@ async function delChatMsg(ts){
   if(!c||c.id==null){ alert('서버에 저장된 메시지만 삭제할 수 있습니다.'); return; }
   try{
     await TL.chatDelete(c.id);
+    alog('채팅 삭제',c.n,(c.t||'').slice(0,60));
     toast('삭제되었습니다'); await reloadChat(); refreshChatList();
   }catch(e){ alert('삭제 실패: '+e.message); }
 }
@@ -1845,6 +2128,7 @@ async function clearChat(){
   try{
     const all=cS('tl_chat',[]);
     for(const c of all){ if(c.id!=null) await TL.chatDelete(c.id); }
+    alog('채팅 전체 삭제','',all.length+'건');
     toast('채팅을 비웠습니다'); await reloadChat(); renderChatAdmin();
   }catch(e){ alert('삭제 실패: '+e.message); }
 }
@@ -1863,7 +2147,7 @@ function phoneToEmail(phone){
 async function login(){
   const phone=(document.getElementById('gateEmail')||{}).value||'';
   const pw=document.getElementById('pw').value;
-  const err=document.getElementById('gateErr')||document.getElementById('err');
+  const err=document.getElementById('pwerr');
   if(err) err.textContent='로그인 중…';
   try{
     await TL.signIn(phoneToEmail(phone.trim()),pw);
@@ -1873,13 +2157,8 @@ async function login(){
   }catch(e){ if(err) err.textContent=e.message; }
 }
 async function bootAdmin(){
-  const ms=await TL.members();
-  _cache.tl_members={}; _cache.tl_users={};
-  ms.forEach(m=>{
-    _cache.tl_members[m.nick]={id:m.id,level:m.level,blocked:m.blocked,posts:m.posts,chats:m.chats,
-      logins:m.logins,joined:new Date(m.created_at).getTime(),lastSeen:new Date(m.last_seen).getTime(),regions:{}};
-    _cache.tl_users[m.nick]={name:m.name,phone:m.phone,email:'',joined:new Date(m.created_at).getTime()};
-  });
+  await reloadMembers();
+  try{ _chatLock=(await TL.chatLock())||{on:false,msg:''}; }catch(e){ _chatLock={on:false,msg:''}; }
   _cache.tl_banned=await TL.getSetting('banned',[]);
   _cache.tl_support=await TL.getSetting('support',{});
   for(const b of ['meet','news','food','partner','gallery']){
@@ -1900,16 +2179,17 @@ async function bootAdmin(){
   init();
   adminLiveSync();
 }
-function changePw(){
-  const cur=prompt('현재 비밀번호를 입력하세요'); if(cur===null) return;
-  if(cur!==getPw()){ alert('현재 비밀번호가 일치하지 않습니다.'); return; }
-  const np=prompt('새 비밀번호를 입력하세요 (4자 이상)'); if(!np) return;
-  if(np.length<4){ alert('4자 이상 입력해주세요.'); return; }
-   toast('비밀번호가 변경되었습니다');
+async function changePw(){
+  const np=prompt('새 비밀번호를 입력하세요 (6자 이상)'); if(!np) return;
+  if(np.length<6){ alert('6자 이상 입력해주세요.'); return; }
+  const np2=prompt('확인을 위해 새 비밀번호를 한 번 더 입력하세요'); if(np2===null) return;
+  if(np!==np2){ alert('두 번 입력한 비밀번호가 서로 다릅니다.'); return; }
+  try{ await TL.changePassword(np); toast('비밀번호가 변경되었습니다'); }
+  catch(e){ alert('비밀번호 변경 실패: '+e.message); }
 }
 function startAdmin(){ (async function(){
   if(typeof TL==='undefined'){
-    const g=document.getElementById('gateErr');
+    const g=document.getElementById('pwerr');
     if(g) g.innerHTML='<span style="color:var(--red)">서버 연결 실패: config.js 또는 인터넷 연결을 확인하세요.</span>';
     return;
   }
@@ -1917,7 +2197,7 @@ function startAdmin(){ (async function(){
     await TL.init();
     if(TL.isAdmin()){ document.getElementById('gate').style.display='none'; await bootAdmin(); }
   }catch(e){
-    const g=document.getElementById('gateErr');
+    const g=document.getElementById('pwerr');
     if(g) g.innerHTML='<span style="color:var(--red)">'+String(e.message||e)+'</span>';
   }
 })(); }

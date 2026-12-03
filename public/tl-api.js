@@ -85,7 +85,7 @@ const TL = {
 
   async signIn(email, password) {
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) throw new Error('이메일 또는 비밀번호가 올바르지 않습니다.');
+    if (error) throw new Error('핸드폰번호 또는 비밀번호가 올바르지 않습니다.');
     // 프로필 로드를 끝까지 기다림 (이게 없으면 로그인 직후 내 정보가 안 보임)
     if (data.user) await this._loadMe(data.user.id);
     return data;
@@ -96,6 +96,25 @@ const TL = {
   async changePassword(newPw) {
     const { error } = await sb.auth.updateUser({ password: newPw });
     if (error) throw new Error(error.message);
+  },
+
+  // 서버가 요청을 거부했을 때, 이유(차단·채팅 중지 등)를 알기 쉬운 문구로 바꿔 줌
+  async _denyMsg(error) {
+    const m = (error && error.message) || '';
+    if (!/row-level security|permission denied|violates/i.test(m)) return m || '처리 중 오류가 발생했습니다.';
+    try {
+      if (this._me) {
+        const q = await sb.from('profiles').select('blocked').eq('id', this._me.id).maybeSingle();
+        if (q.data && q.data.blocked) {
+          let reason = '';
+          try { const r = await sb.rpc('my_block_reason'); if (!r.error && r.data) reason = String(r.data); } catch (e) {}
+          return '이용이 제한된 계정입니다.' + (reason ? ' (사유: ' + reason + ')' : '') + ' 문의는 메뉴의 "관리자 쪽지"를 이용해주세요.';
+        }
+      }
+      const lock = await this.getSetting('chat_lock', null);
+      if (lock && lock.on) return lock.msg ? ('채팅이 일시 중지되었습니다: ' + lock.msg) : '지금은 채팅이 일시 중지되었습니다.';
+    } catch (e) {}
+    return '권한이 없어 처리할 수 없습니다.';
   },
 
   _authMsg(m) {
@@ -152,14 +171,14 @@ const TL = {
       user_id: me.id, nick: notice || isAdmin ? '관리자' : me.nick,
       text, notice, is_admin: isAdmin
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(await this._denyMsg(error));
   },
   async replySend(chatId, text) {
     const me = this._me; if (!me) throw new Error('로그인이 필요합니다.');
     const { error } = await sb.from('chat_replies').insert({
       chat_id: chatId, user_id: me.id, nick: me.nick, text, is_admin: this._isAdmin
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(await this._denyMsg(error));
   },
   async chatDelete(id) {
     const { error } = await sb.from('chats').delete().eq('id', id);
@@ -192,7 +211,7 @@ const TL = {
       author: (board === 'news' || this._isAdmin) && obj._asAdmin ? '관리자' : me.nick,
       ...obj, _asAdmin: undefined
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(await this._denyMsg(error));
     await sb.from('profiles').update({ posts: (me.posts || 0) + 1 }).eq('id', me.id);
   },
   async postUpdate(id, patch) {
@@ -208,7 +227,7 @@ const TL = {
   async joinMeet(id) {
     if (!this._me) throw new Error('로그인이 필요합니다.');
     const { data, error } = await sb.rpc('toggle_join', { p_id: id });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(/제한된/.test(error.message) ? await this._denyMsg({ message: 'row-level security' }) : error.message);
     return Array.isArray(data) ? data : [];
   },
 
@@ -359,6 +378,79 @@ const TL = {
     if (error) throw new Error(error.message);
   },
 
+  /* ---------- 관리자 확장 기능 ---------- */
+  // 회원 비밀번호 초기화
+  async resetPassword(nick, newPw) {
+    const { error } = await sb.rpc('admin_reset_password', { p_nick: nick, p_new: newPw });
+    if (error) throw new Error(error.message);
+  },
+  // 관리자 지정 / 해제
+  async setAdmin(nick, on) {
+    const { error } = await sb.rpc('admin_set_admin', { p_nick: nick, p_on: !!on });
+    if (error) throw new Error(error.message);
+  },
+  // 관리자 계정 id 목록
+  async adminIds() {
+    const { data } = await sb.from('admins').select('user_id');
+    return (data || []).map(x => x.user_id);
+  },
+  // 회원 닉네임 변경 (글·채팅·쿠폰·쪽지까지 함께 변경)
+  async renameMember(oldNick, newNick) {
+    const { error } = await sb.rpc('admin_rename_member', { p_old: oldNick, p_new: newNick });
+    if (error) throw new Error(error.message);
+  },
+  // 회원별 관리자 메모·차단 사유 (관리자만)
+  async memberNotes() {
+    const { data } = await sb.from('member_admin').select('*');
+    const map = {};
+    (data || []).forEach(r => { map[r.user_id] = r; });
+    return map;
+  },
+  async saveMemberNote(userId, patch) {
+    const { error } = await sb.from('member_admin').upsert({ user_id: userId, ...patch, updated_at: new Date().toISOString() });
+    if (error) throw new Error(error.message);
+  },
+  // 차단된 회원 본인이 보는 사유
+  async myBlockReason() {
+    const { data, error } = await sb.rpc('my_block_reason');
+    return error ? '' : (data || '');
+  },
+  // 관리 기록
+  async adminLog(action, target, detail) {
+    try {
+      const me = this._me; if (!me) return;
+      await sb.from('admin_logs').insert({ admin_id: me.id, admin_nick: me.nick, action, target: target || '', detail: detail || '' });
+    } catch (e) {}
+  },
+  async adminLogs(limit = 300) {
+    const { data } = await sb.from('admin_logs').select('*').order('created_at', { ascending: false }).limit(limit);
+    return data || [];
+  },
+  // 쿠폰 회수(삭제)
+  async couponDelete(id) {
+    const { error } = await sb.from('coupons').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+  },
+  // 쪽지 1건 삭제
+  async dmDelete(id) {
+    const { error } = await sb.from('dms').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+  },
+  // 보낸 전체 알림 목록
+  async sentNotices(limit = 30) {
+    const { data } = await sb.from('notifications').select('*').eq('target', '@all')
+      .order('created_at', { ascending: false }).limit(limit);
+    return data || [];
+  },
+  // 채팅 일시 중지
+  async chatLock() { return await this.getSetting('chat_lock', { on: false, msg: '' }); },
+  async setChatLock(on, msg) { await this.setSetting('chat_lock', { on: !!on, msg: msg || '' }); },
+  onSettings(cb) {
+    return sb.channel('settings-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, cb)
+      .subscribe();
+  },
+
   /* ---------- 설정 ---------- */
   async getSetting(key, def = null) {
     const { data } = await sb.from('settings').select('value').eq('key', key).maybeSingle();
@@ -375,7 +467,7 @@ const TL = {
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
     const path = `${folder}/${me.id}/${Date.now()}.${ext}`;
     const { error } = await sb.storage.from('images').upload(path, file, { upsert: false });
-    if (error) throw new Error('이미지 업로드 실패: ' + error.message);
+    if (error) throw new Error('이미지 업로드 실패: ' + await this._denyMsg(error));
     const { data } = sb.storage.from('images').getPublicUrl(path);
     return data.publicUrl;
   }
