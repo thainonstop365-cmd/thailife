@@ -20,8 +20,12 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true }
 });
 
-// 누구나 볼 수 있는 회원 공개 항목 (실명·전화번호 제외)
+// 회원끼리 볼 수 있는 공개 항목 (실명·전화번호 제외)
 const TL_PUBLIC_COLS = 'id,nick,level,blocked,posts,chats,logins,last_seen,created_at';
+// 로그인하지 않은 방문자가 볼 수 있는 항목 (접속 시각·활동 횟수는 제외)
+const TL_ANON_COLS = 'id,nick,level,blocked,created_at';
+// 닉네임에 쓸 수 있는 글자 (서버에서도 같은 규칙으로 검사)
+const TL_NICK_RE = /^[0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ_.-]{2,20}$/;
 
 const TL = {
   _me: null,        // { id, nick, name, phone, level, blocked }
@@ -46,7 +50,7 @@ const TL = {
       if (!r.error) data = Array.isArray(r.data) ? (r.data[0] || null) : (r.data || null);
     } catch (e) { data = null; }
     if (!data) {
-      const q = await sb.from('profiles').select(TL_PUBLIC_COLS).eq('id', uid).maybeSingle();
+      const q = await sb.from('profiles').select(TL_ANON_COLS).eq('id', uid).maybeSingle();
       data = q.data || null;
     }
     this._me = data || null;
@@ -65,6 +69,7 @@ const TL = {
   isAdmin() { return this._isAdmin; },
 
   async signUp({ nick, name, phone, email, password }) {
+    if (!TL_NICK_RE.test(nick || '')) throw new Error('닉네임은 한글·영문·숫자와 _ . - 만 쓸 수 있습니다. (2~20자)');
     // 닉네임 중복 확인
     const { data: dup } = await sb.from('profiles').select('nick').eq('nick', nick).maybeSingle();
     if (dup) throw new Error('이미 사용 중인 닉네임입니다.');
@@ -145,7 +150,11 @@ const TL = {
       const r = await sb.rpc('admin_members');
       if (!r.error && Array.isArray(r.data)) return r.data;
     }
-    const { data } = await sb.from('profiles').select(TL_PUBLIC_COLS).order('created_at', { ascending: false });
+    if (this._me) {
+      const { data, error } = await sb.from('profiles').select(TL_PUBLIC_COLS).order('created_at', { ascending: false });
+      if (!error) return data || [];
+    }
+    const { data } = await sb.from('profiles').select(TL_ANON_COLS).order('created_at', { ascending: false });
     return data || [];
   },
   // 관리자: 등급 변경
@@ -477,9 +486,14 @@ const TL = {
   /* ---------- 이미지 업로드 ---------- */
   async uploadImage(file, folder = 'gallery') {
     const me = this._me; if (!me) throw new Error('로그인이 필요합니다.');
-    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-    const path = `${folder}/${me.id}/${Date.now()}.${ext}`;
-    const { error } = await sb.storage.from('images').upload(path, file, { upsert: false });
+    // 사진 파일(jpg·png·webp·gif)만, 10MB 이하만 올릴 수 있음. 저장 이름은 서버가 정한 규칙으로만 만듦
+    const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+    const ext = TYPES[file && file.type];
+    if (!ext) throw new Error('사진 파일(jpg, png, webp, gif)만 올릴 수 있습니다.');
+    if (file.size > 10 * 1024 * 1024) throw new Error('사진은 10MB 이하만 올릴 수 있습니다.');
+    const dir = /^[a-z]{2,12}$/.test(folder) ? folder : 'gallery';
+    const path = `${dir}/${me.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error } = await sb.storage.from('images').upload(path, file, { upsert: false, contentType: file.type });
     if (error) throw new Error('이미지 업로드 실패: ' + await this._denyMsg(error));
     const { data } = sb.storage.from('images').getPublicUrl(path);
     return data.publicUrl;

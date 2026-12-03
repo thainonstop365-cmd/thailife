@@ -19,8 +19,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 
 <!-- 타이라이프 지도 · 공개 배포판 -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="./vendor/leaflet.css">
+<script src="./vendor/leaflet.js"></script>
 <style>
 :root{
   --bg:#e9efe8; --panel:#f7faf5; --panel2:#e2eae1; --line:#c6d6c9;
@@ -239,7 +239,8 @@ body.embed .regionhead h2{font-size:17px}
   <div style="margin-top:10px"><a href="./terms.html" style="color:var(--sub)">이용약관</a> · <a href="./privacy.html" style="color:var(--sub)"><b>개인정보처리방침</b></a></div>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./vendor/supabase.js"></script>
+<script src="./safe.js"></script>
 <script src="./config.js"></script>
 <script src="./tl-api.js"></script>
 <script>
@@ -309,6 +310,7 @@ const ZONES={
 const CAT_LABEL={food:'맛집',cafe:'카페',night:'나이트',spa:'스파',sight:'관광',stay:'숙소'};
 const CAT_FULL={all:'전체',food:'맛집',cafe:'카페',night:'유흥·나이트',spa:'마사지·스파',sight:'관광지',stay:'숙소·호텔'};
 const CAT_ICON={food:'🍜',cafe:'☕',night:'🍸',spa:'💆',sight:'🛕',stay:'🏨'};
+const CAT_KEYS=['food','cafe','night','spa','sight','stay'];
 const CAT_COLOR={food:'#ef7433',cafe:'#9a6a44',night:'#d94f97',spa:'#1aa578',sight:'#e0a032',stay:'#4485e6'};
 
 const DATA=[
@@ -487,35 +489,48 @@ const DATA=[
 ];
 
 // ---------- 관리자 등록 데이터 병합 ----------
-let BOOKINGS={}, HIDDEN=[];
+let BOOKINGS={}, HIDDEN=[], ADMIN_N=0;
 async function loadAdminPlaces(){
-  let admins=[], hidden=[], bookings={};
-  try{
-    admins=await TL.getSetting('map_places',[]);
-    hidden=await TL.getSetting('map_hidden',[]);
-    bookings=await TL.getSetting('map_bookings',{});
-  }catch(e){ console.warn('서버 데이터 로드 실패, 내장 데이터만 표시', e); }
-  BOOKINGS=bookings||{};
-  (admins||[]).forEach(p=>{
+  // 세 가지 설정을 동시에 불러오고, 서버가 6초 안에 답하지 않으면 내장 장소만으로 먼저 지도를 보여 줌
+  const soft=(p,def)=>Promise.race([Promise.resolve(p).catch(()=>def), new Promise(r=>setTimeout(()=>r(def),6000))]);
+  const [admins,hidden,bookings]=await Promise.all([
+    soft(TL.getSetting('map_places',[]),[]), soft(TL.getSetting('map_hidden',[]),[]), soft(TL.getSetting('map_bookings',{}),{})]);
+  ADMIN_N=Array.isArray(admins)?admins.length:0;
+  BOOKINGS=(bookings&&typeof bookings==='object')?bookings:{};
+  // 서버에서 온 장소(관리자 등록·OSM 불러오기)는 값의 종류를 검사한 뒤에만 사용
+  // 이름·주소·설명은 화면에 넣을 때 태그가 실행되지 않도록 글자로만 표시함(render 참고)
+  const near=(a,b)=>Math.abs(a.lat-b.lat)<0.0006&&Math.abs(a.lng-b.lng)<0.0006;      // 약 60m
+  (Array.isArray(admins)?admins:[]).forEach(p=>{
+    if(!p||typeof p!=='object') return;
     const rg=DATA.find(r=>r.id===p.region);
-    if(rg && !rg.places.some(x=>x.n===p.n)){
-      rg.places.push({n:p.n,c:p.c,lat:p.lat,lng:p.lng,r:p.r||0,rc:p.rc||0,
-        tip:p.tip||'',a:p.a||'',pid:p.pid||'',q:p.q||'',
-        z:p.z||zoneOf(p.region,p.lat,p.lng),admin:true,bk:p.bk||null});
-    }
+    const lat=Number(p.lat), lng=Number(p.lng), n=String(p.n==null?'':p.n).trim().slice(0,120);
+    if(!rg||!n||!isFinite(lat)||!isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180) return;
+    // 같은 이름이라도 떨어져 있으면 다른 지점(체인점)으로 보고 모두 표시
+    if(rg.places.some(x=>x.n===n&&near(x,{lat,lng}))) return;
+    rg.places.push({n, c:TLSafe.oneOf(p.c,CAT_KEYS,'food'), lat, lng,
+      r:Math.max(0,Math.min(5,TLSafe.num(p.r,0))), rc:Math.max(0,Math.round(TLSafe.num(p.rc,0))),
+      tip:String(p.tip||'').slice(0,400), a:String(p.a||'').slice(0,300),
+      pid:String(p.pid||'').slice(0,200), q:String(p.q||'').slice(0,200),
+      z:typeof p.z==='string'&&/^[a-z0-9_-]{1,30}$/i.test(p.z)?p.z:zoneOf(p.region,lat,lng), admin:true,
+      bk:(p.bk&&typeof p.bk==='object')?p.bk:null});
   });
-  HIDDEN=hidden||[];
+  HIDDEN=Array.isArray(hidden)?hidden:[];
   DATA.forEach(rg=>{ rg.places=rg.places.filter(p=>!HIDDEN.includes(rg.id+'|'+p.n)); });
 }
 
-function getBk(p){ return p.bk || BOOKINGS[curRegion.id+'|'+p.n] || null; }
+function getBk(p){
+  const b=p.bk || BOOKINGS[curRegion.id+'|'+p.n] || null;
+  if(!b||typeof b!=='object') return null;
+  const link=TLSafe.url(b.link); if(!link) return null;          // 실행형 주소(javascript: 등)는 버림
+  return {label:String(b.label||'예약·문의').slice(0,40), link, img:TLSafe.img(b.img)};
+}
 
 // QR 모달
 function openQR(name,label,img,link){
   const m=document.getElementById('qrModal');
   document.getElementById('qrTitle').textContent=name;
-  document.getElementById('qrImg').src=img;
-  document.getElementById('qrGo').href=link;
+  document.getElementById('qrImg').src=TLSafe.img(img);
+  document.getElementById('qrGo').href=TLSafe.url(link)||'#';
   document.getElementById('qrGo').textContent=label+' 바로가기 →';
   m.classList.add('on');
 }
@@ -580,7 +595,7 @@ function pickCat(k){ curCat=k; curZone='all'; renderCats(); renderZones(); rende
 
 function gmapUrl(p){
   // 1순위: 구글 place_id (가장 정확)
-  if(p.pid) return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.n)+'&query_place_id='+p.pid;
+  if(p.pid) return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.n)+'&query_place_id='+encodeURIComponent(p.pid);
   // 2순위: 검색어(원어명) + 좌표 → 좌표 주변에서 이름으로 검색되어 정확히 매칭
   const q=(p.q||'').trim();
   if(q) return 'https://www.google.com/maps/search/'+encodeURIComponent(q)+'/@'+p.lat+','+p.lng+',18z';
@@ -592,6 +607,7 @@ function markerIcon(cat){
     iconSize:[26,26],iconAnchor:[13,24],popupAnchor:[0,-22]});
 }
 
+const CARD_PAGE=120;
 function render(flyTo){
   markers.forEach(m=>map.removeLayer(m)); markers=[];
   const list=curRegion.places
@@ -603,43 +619,56 @@ function render(flyTo){
   document.getElementById('listCount').textContent=list.length+'곳';
 
   const cards=document.getElementById('cards'); cards.innerHTML='';
-  const bounds=[];
+  const bounds=[], E=TLSafe.esc, cardJobs=[];
   list.forEach((p,idx)=>{
     const mk=L.marker([p.lat,p.lng],{icon:markerIcon(p.c)}).addTo(map);
-    const bk=getBk(p);
-    const bkPop=bk?'<a class="pp-link" target="_blank" rel="noopener" href="'+bk.link+'" style="color:#6fe0b4">📅 '+bk.label+'</a><br>':'';
-    mk.bindPopup('<div class="pp-name">'+p.n+'</div><div class="pp-meta">★ '+p.r.toFixed(1)+' · 리뷰 '+p.rc.toLocaleString()+'</div>'+bkPop+'<a class="pp-link" target="_blank" rel="noopener" href="'+gmapUrl(p)+'">구글맵에서 열기 →</a>');
+    const bk=getBk(p), gurl=E(gmapUrl(p));
+    const meta='★ '+p.r.toFixed(1)+' · 리뷰 '+p.rc.toLocaleString();
+    const bkPop=bk?'<a class="pp-link" target="_blank" rel="noopener noreferrer" href="'+E(bk.link)+'" style="color:#6fe0b4">📅 '+E(bk.label)+'</a><br>':'';
+    mk.bindPopup('<div class="pp-name">'+E(p.n)+'</div><div class="pp-meta">'+meta+'</div>'+bkPop+'<a class="pp-link" target="_blank" rel="noopener noreferrer" href="'+gurl+'">구글맵에서 열기 →</a>');
     markers.push(mk); bounds.push([p.lat,p.lng]);
 
-    let bkHtml='';
-    if(bk){
-      bkHtml='<div class="bkrow">';
-      if(bk.img){
-        bkHtml+='<img class="bkqr" src="'+bk.img+'" alt="QR" title="클릭하면 연결됩니다" '+
-          'onclick="event.stopPropagation();openQR(\''+p.n.replace(/'/g,"\\'")+'\',\''+bk.label.replace(/'/g,"\\'")+'\',\''+bk.img+'\',\''+bk.link+'\')">';
-      }
-      bkHtml+='<a class="bkbtn" target="_blank" rel="noopener" href="'+bk.link+'" onclick="event.stopPropagation()">📅 '+bk.label+'</a></div>';
-    }
-
-    const card=document.createElement('div');
-    card.className='card '+p.c;
-    card.innerHTML=
-      '<div class="card-top"><div class="card-name">'+p.n+'</div><span class="badge '+p.c+'">'+CAT_LABEL[p.c]+'</span></div>'+
-      '<div class="stars">★ '+p.r.toFixed(1)+' <small>· 리뷰 '+p.rc.toLocaleString()+'개</small></div>'+
-      '<div class="tip">'+p.tip+'</div>'+
-      (p.a?'<div class="addr">📍 '+p.a+'</div>':'')+
-      bkHtml+
-      '<a class="gmap" target="_blank" rel="noopener" href="'+gmapUrl(p)+'" onclick="event.stopPropagation()">구글맵에서 열기 →</a>';
-    card.onclick=()=>{map.flyTo([p.lat,p.lng],15,{duration:.7}); mk.openPopup();
-      document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});};
-    cards.appendChild(card);
+    // 카드는 한 번에 CARD_PAGE 개씩만 만듦 (장소가 수백 곳이어도 화면이 느려지지 않게)
+    cardJobs.push(()=>{
+      const card=document.createElement('div');
+      card.className='card '+p.c;
+      card.innerHTML=
+        '<div class="card-top"><div class="card-name">'+E(p.n)+'</div><span class="badge '+p.c+'">'+CAT_LABEL[p.c]+'</span></div>'+
+        '<div class="stars">★ '+p.r.toFixed(1)+' <small>· 리뷰 '+p.rc.toLocaleString()+'개</small></div>'+
+        '<div class="tip">'+E(p.tip)+'</div>'+
+        (p.a?'<div class="addr">📍 '+E(p.a)+'</div>':'')+
+        (bk?'<div class="bkrow">'+(bk.img?'<img class="bkqr" src="'+E(bk.img)+'" alt="QR" title="클릭하면 연결됩니다">':'')+
+          '<a class="bkbtn" target="_blank" rel="noopener noreferrer" href="'+E(bk.link)+'">📅 '+E(bk.label)+'</a></div>':'')+
+        '<a class="gmap" target="_blank" rel="noopener noreferrer" href="'+gurl+'">구글맵에서 열기 →</a>';
+      // 이름·주소 같은 값을 onclick="…" 글자 안에 넣지 않고, 여기서 직접 연결함
+      const qr=card.querySelector('.bkqr'); if(qr) qr.onclick=e=>{ e.stopPropagation(); openQR(p.n,bk.label,bk.img,bk.link); };
+      card.querySelectorAll('a').forEach(a=>{ a.onclick=e=>e.stopPropagation(); });
+      card.onclick=()=>{map.flyTo([p.lat,p.lng],15,{duration:.7}); mk.openPopup();
+        document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});};
+      cards.appendChild(card);
+    });
   });
+  let shown=0;
+  const more=()=>{
+    const old=document.getElementById('moreCards'); if(old) old.remove();
+    cardJobs.slice(shown,shown+CARD_PAGE).forEach(f=>f()); shown=Math.min(shown+CARD_PAGE,cardJobs.length);
+    if(shown<cardJobs.length){
+      const b=document.createElement('button'); b.id='moreCards'; b.className='chip';
+      b.style.cssText='display:block;width:100%;margin-top:10px;padding:13px;font-weight:800;grid-column:1/-1';
+      b.textContent='더 보기 ('+(cardJobs.length-shown)+'곳 남음)'; b.onclick=more; cards.appendChild(b);
+    }
+  };
+  more();
 
   if(flyTo||bounds.length===0){ map.setView(curRegion.center,curRegion.zoom); }
   else if(bounds.length){ map.fitBounds(bounds,{padding:[36,36],maxZoom:14}); }
 }
 // iframe 안에서 열렸으면 컴팩트 모드
-if(window.self!==window.top) document.body.classList.add('embed');
+if(window.self!==window.top){
+  let same=false; try{ same=window.top.location.origin===window.location.origin; }catch(e){ same=false; }
+  if(!same){ document.documentElement.innerHTML=''; throw new Error('다른 사이트 안에서는 열 수 없습니다.'); }
+  document.body.classList.add('embed');
+}
 function startMap(){ (async function(){
   await loadAdminPlaces();
   renderRegionChips();
@@ -650,8 +679,7 @@ function startMap(){ (async function(){
   const el=document.getElementById('syncInfo');
   if(el){
     const total=DATA.reduce((s,r)=>s+r.places.length,0);
-    let adminN=0;
-    try{ adminN=(await TL.getSetting('map_places',[])).length; }catch(e){}
+    const adminN=ADMIN_N;      // 이미 불러온 값을 다시 씀 (같은 자료를 두 번 받지 않음)
     el.innerHTML='표시 중 <b style="color:var(--gold)">'+total+'곳</b>'+
       (adminN?' · 관리자 등록 '+adminN+'곳 포함':'')+
       (HIDDEN.length?' · 숨김 '+HIDDEN.length+'곳 제외':'');
