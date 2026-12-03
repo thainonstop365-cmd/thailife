@@ -740,9 +740,12 @@ function ago(ts){ if(!ts) return '-'; const d=Date.now()-ts;
   return new Date(ts).toLocaleDateString('ko-KR'); }
 const LEVELS={1:['🌱','새싹'],2:['✈️','여행자'],3:['⭐','단골'],4:['💎','VIP'],5:['🏆','명예회원']};
 function membersA(){ return cS('tl_members',{}); }
-function setLevel(n,lv){
+async function setLevel(n,lv){
   const m=membersA(); if(!m[n]) return;
-  m[n].level=parseInt(lv)||1; saveMembersA(m);
+  const v=parseInt(lv)||1;
+  try{ await TL.setLevel(n,v); }
+  catch(e){ alert('등급 저장 실패: '+e.message); renderMembers(); return; }
+  m[n].level=v; saveMembersA(m);
   toast(n+' 님 레벨: '+LEVELS[m[n].level][0]+' Lv'+m[n].level+' '+LEVELS[m[n].level][1]);
 }
 function saveMembersA(m){ cSS('tl_members',m); }
@@ -944,23 +947,25 @@ function renderMembers(){
   }).join('')+'</tbody></table></div>'
   :'<div class="empty">아직 회원이 없습니다.<br>커뮤니티에서 닉네임을 만들면 자동으로 등록됩니다.</div>');
 }
-function toggleBlock(n){
+async function toggleBlock(n){
   const m=membersA(); if(!m[n]) return;
-  m[n].blocked=!m[n].blocked; saveMembersA(m);
+  const next=!m[n].blocked;
+  try{ await TL.setBlocked(n,next); }
+  catch(e){ alert('차단 설정 저장 실패: '+e.message); return; }
+  m[n].blocked=next; saveMembersA(m);
   toast(n+' 님을 '+(m[n].blocked?'차단했습니다':'차단 해제했습니다'));
   renderMembers();
 }
 async function kickMember(n){
-  if(!confirm(n+' 님을 탈퇴 처리할까요?')) return;
-  const wipe=confirm('작성한 게시글·채팅도 함께 삭제할까요?\\n(취소 시 글은 남기고 회원 기록만 삭제)');
+  if(!confirm(n+' 님을 탈퇴 처리할까요?\n계정이 삭제되어 다시 로그인할 수 없습니다.')) return;
+  const wipe=confirm('작성한 게시글·채팅도 함께 삭제할까요?\n(취소를 누르면 글은 남기고 계정만 삭제합니다)');
+  try{ await TL.kickMember(n,wipe); }
+  catch(e){ alert('탈퇴 처리 실패: '+e.message); return; }
   const m=membersA(); delete m[n]; saveMembersA(m);
   const uu=cS('tl_users',{}); delete uu[n]; cSS('tl_users',uu);
-  if(wipe){
-    for(const k in CKEYS) cSS(CKEYS[k], cS(CKEYS[k],[]).filter(p=>p.author!==n));
-    try{ await TL.chatDeleteByNick(n); }catch(e){} _cache.tl_chat=cS('tl_chat',[]).filter(c=>c.n!==n);
-    // 모임 참여 명단에서도 제거
-    const meets=cS('tl_meet',[]); meets.forEach(x=>{ if(x.joiners) x.joiners=x.joiners.filter(j=>j!==n); }); cSS('tl_meet',meets);
-  }
+  // 서버 기준으로 다시 불러와 화면과 일치시킴
+  for(const b of ['meet','news','food','partner','gallery']) await reloadBoard(b);
+  await reloadChat();
   toast(n+' 님을 탈퇴 처리했습니다'); renderMembers();
 }
 
@@ -1251,11 +1256,9 @@ async function reloadBoard(board){
 }
 
 /* --- 쿠폰 · 알림 --- */
-function pushNotifA(target,icon,title,body){
-  const all=cS('tl_notifs',{});
-  (all[target]=all[target]||[]).push({ts:Date.now(),icon,title,body});
-  all[target]=all[target].slice(-50);
-  cSS('tl_notifs',all);
+async function pushNotifA(target,icon,title,body){
+  // 서버에 저장해야 회원 알림함(🔔)에 실제로 도착함
+  await TL.notifSend(target,icon,title,body);
 }
 function genCode(){ document.getElementById('cpCode').value=randCode(); }
 async function renderCouponAdmin(){
@@ -1380,16 +1383,19 @@ async function sendCoupon(){
     await renderCouponAdmin();
   }catch(e){ alert('발송 실패: '+e.message); }
 }
-function sendNotifA(){
+async function sendNotifA(){
   const target=document.getElementById('ntTarget').value;
   const title=document.getElementById('ntTitle').value.trim();
   if(!title){ alert('제목을 입력해주세요.'); return; }
-  pushNotifA(target,'📣',title,document.getElementById('ntBody').value.trim());
+  try{ await pushNotifA(target,'📣',title,document.getElementById('ntBody').value.trim()); }
+  catch(e){ alert('알림 발송 실패: '+e.message); return; }
   document.getElementById('ntTitle').value=''; document.getElementById('ntBody').value='';
   toast(target==='@all'?'전체 회원에게 알림을 보냈습니다':target+' 님에게 알림을 보냈습니다');
 }
-function clearAdminInbox(){
-  if(!confirm('관리자 수신함을 비울까요?')) return;
+async function clearAdminInbox(){
+  if(!confirm('관리자 수신함을 비울까요? (예약·문의 접수 내역도 함께 지워집니다)')) return;
+  try{ await TL.adminInboxClear(); }
+  catch(e){ alert('비우기 실패: '+e.message); return; }
   const all=cS('tl_notifs',{}); all['@admin']=[]; cSS('tl_notifs',all);
   toast('비웠습니다'); renderCouponAdmin();
 }
@@ -1503,6 +1509,39 @@ async function deleteDMThread(memberId, nick){
     toast('대화를 삭제했습니다');
     await renderDMAdmin();
   }catch(e){ alert('삭제 실패: '+e.message); }
+}
+
+/* ===== 관리자 실시간 연결: 고객 페이지의 새 쪽지·채팅·예약문의를 새로고침 없이 반영 ===== */
+let _adminLiveOn=false, _adminDmTimer=null, _adminLastUnread=-1;
+function adminLiveSync(){
+  if(_adminLiveOn) return; _adminLiveOn=true;
+  const onComm=t=>curSection==='comm'&&curCommTab===t;
+  const doSyncDM=async()=>{
+    refreshDMBadge();
+    if(!onComm('dm')) return;
+    // 작성 중이던 답장은 보존
+    const inp=document.getElementById('dmAdminInput');
+    const draft=inp?inp.value:''; const focused=!!inp&&document.activeElement===inp;
+    await renderDMAdmin();
+    const inp2=document.getElementById('dmAdminInput');
+    if(inp2&&draft) inp2.value=draft;
+    if(inp2&&focused) inp2.focus();
+  };
+  const syncDM=()=>{ clearTimeout(_adminDmTimer); _adminDmTimer=setTimeout(doSyncDM,400); };
+  const syncChat=async()=>{ try{ await reloadChat(); if(onComm('chat')&&document.getElementById('chatMsgList')) refreshChatList(); }catch(e){} };
+  const syncBooking=()=>{ if(onComm('booking')) renderBookingAdmin(); };
+  try{ TL.onDM(syncDM); }catch(e){}
+  try{ TL.onChat(syncChat); }catch(e){}
+  try{ TL.onNotif(syncBooking); }catch(e){}
+  // 실시간 설정이 꺼져 있어도 놓치지 않도록 45초마다 안읽은 쪽지 수 확인
+  setInterval(async()=>{
+    if(document.hidden) return;
+    try{
+      const n=await TL.unreadDMAdmin();
+      if(n!==_adminLastUnread){ _adminLastUnread=n; syncDM(); }
+    }catch(e){}
+  },45000);
+  refreshDMBadge();
 }
 
 async function refreshDMBadge(){
@@ -1854,11 +1893,12 @@ async function bootAdmin(){
     notice:c.notice,admin:c.is_admin,
     replies:(c.replies||[]).map(r=>({id:r.id,n:r.nick,t:r.text,ts:new Date(r.created_at).getTime()}))}));
   const nt=await TL.notifs();
-  _cache.tl_notifs={'@admin':nt.filter(x=>x.target==='@admin').map(x=>({ts:new Date(x.created_at).getTime(),icon:x.icon,title:x.title,body:x.body}))};
+  _cache.tl_notifs={'@admin':nt.filter(x=>x.target==='@admin').map(x=>({ts:new Date(x.created_at).getTime(),icon:x.icon,title:x.title,body:x.body})).reverse()};
   PLACES=await TL.getSetting('map_places',[]);
   HIDDEN=await TL.getSetting('map_hidden',[]);
   BOOKINGS=await TL.getSetting('map_bookings',{});
   init();
+  adminLiveSync();
 }
 function changePw(){
   const cur=prompt('현재 비밀번호를 입력하세요'); if(cur===null) return;

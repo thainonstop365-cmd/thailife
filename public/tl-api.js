@@ -20,6 +20,9 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true }
 });
 
+// 누구나 볼 수 있는 회원 공개 항목 (실명·전화번호 제외)
+const TL_PUBLIC_COLS = 'id,nick,level,blocked,posts,chats,logins,last_seen,created_at';
+
 const TL = {
   _me: null,        // { id, nick, name, phone, level, blocked }
   _isAdmin: false,
@@ -36,7 +39,16 @@ const TL = {
   },
 
   async _loadMe(uid) {
-    const { data } = await sb.from('profiles').select('*').eq('id', uid).single();
+    // 실명·전화번호는 본인만 볼 수 있는 서버 함수(my_profile)로 조회
+    let data = null;
+    try {
+      const r = await sb.rpc('my_profile');
+      if (!r.error) data = Array.isArray(r.data) ? (r.data[0] || null) : (r.data || null);
+    } catch (e) { data = null; }
+    if (!data) {
+      const q = await sb.from('profiles').select(TL_PUBLIC_COLS).eq('id', uid).maybeSingle();
+      data = q.data || null;
+    }
     this._me = data || null;
     if (data) {
       const { data: a } = await sb.from('admins').select('user_id').eq('user_id', uid).maybeSingle();
@@ -87,22 +99,40 @@ const TL = {
   },
 
   _authMsg(m) {
-    if (/already registered/i.test(m)) return '이미 가입된 이메일입니다.';
+    if (/already registered/i.test(m)) return '이미 가입된 핸드폰번호입니다. 로그인해주세요.';
+    if (/database error/i.test(m)) return '사용할 수 없는 닉네임이거나 이미 사용 중인 닉네임입니다.';
+    if (/confirmation|rate limit|sending|not authorized/i.test(m)) return '서버의 이메일 확인 설정이 켜져 있어 가입할 수 없습니다. 운영자에게 문의해주세요.';
     if (/password/i.test(m)) return '비밀번호는 6자 이상이어야 합니다.';
-    if (/email/i.test(m)) return '올바른 이메일 주소를 입력해주세요.';
+    if (/email/i.test(m)) return '핸드폰번호 형식을 확인해주세요.';
     return m;
   },
 
   /* ---------- 회원 ---------- */
+  // 관리자는 실명·전화 포함 전체, 그 외에는 공개 항목만
   async members() {
-    const { data } = await sb.from('profiles').select('*').order('created_at', { ascending: false });
+    if (this._isAdmin) {
+      const r = await sb.rpc('admin_members');
+      if (!r.error && Array.isArray(r.data)) return r.data;
+    }
+    const { data } = await sb.from('profiles').select(TL_PUBLIC_COLS).order('created_at', { ascending: false });
     return data || [];
   },
+  // 관리자: 등급 변경
   async setLevel(nick, level) {
-    await sb.from('profiles').update({ level }).eq('nick', nick);
+    const { data, error } = await sb.from('profiles').update({ level }).eq('nick', nick).select('nick');
+    if (error) throw new Error(error.message);
+    if (!data || !data.length) throw new Error('변경 권한이 없거나 회원을 찾을 수 없습니다.');
   },
+  // 관리자: 차단 / 차단 해제
   async setBlocked(nick, blocked) {
-    await sb.from('profiles').update({ blocked }).eq('nick', nick);
+    const { data, error } = await sb.from('profiles').update({ blocked }).eq('nick', nick).select('nick');
+    if (error) throw new Error(error.message);
+    if (!data || !data.length) throw new Error('변경 권한이 없거나 회원을 찾을 수 없습니다.');
+  },
+  // 관리자: 회원 탈퇴 처리 (wipe=true 이면 작성 글·채팅도 삭제)
+  async kickMember(nick, wipe) {
+    const { error } = await sb.rpc('admin_kick_member', { p_nick: nick, p_wipe: !!wipe });
+    if (error) throw new Error(error.message);
   },
 
   /* ---------- 채팅 ---------- */
@@ -131,9 +161,18 @@ const TL = {
     });
     if (error) throw new Error(error.message);
   },
-  async chatDelete(id) { await sb.from('chats').delete().eq('id', id); },
-  async replyDelete(id) { await sb.from('chat_replies').delete().eq('id', id); },
-  async chatDeleteByNick(nick) { await sb.from('chats').delete().eq('nick', nick); },
+  async chatDelete(id) {
+    const { error } = await sb.from('chats').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+  },
+  async replyDelete(id) {
+    const { error } = await sb.from('chat_replies').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+  },
+  async chatDeleteByNick(nick) {
+    const { error } = await sb.from('chats').delete().eq('nick', nick);
+    if (error) throw new Error(error.message);
+  },
   onChat(cb) {
     return sb.channel('chat-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, cb)
@@ -160,13 +199,17 @@ const TL = {
     const { error } = await sb.from('posts').update(patch).eq('id', id);
     if (error) throw new Error(error.message);
   },
-  async postDelete(id) { await sb.from('posts').delete().eq('id', id); },
-  async joinMeet(id, nick) {
-    const { data } = await sb.from('posts').select('joiners').eq('id', id).single();
-    const j = data?.joiners || [];
-    const next = j.includes(nick) ? j.filter(x => x !== nick) : [...j, nick];
-    await sb.from('posts').update({ joiners: next }).eq('id', id);
-    return next;
+  async postDelete(id) {
+    const { data, error } = await sb.from('posts').delete().eq('id', id).select('id');
+    if (error) throw new Error(error.message);
+    if (!data || !data.length) throw new Error('삭제 권한이 없거나 이미 삭제된 글입니다.');
+  },
+  // 정모 참여 / 참여 취소 — 서버에서 처리하고 최신 참여 명단을 돌려받음
+  async joinMeet(id) {
+    if (!this._me) throw new Error('로그인이 필요합니다.');
+    const { data, error } = await sb.rpc('toggle_join', { p_id: id });
+    if (error) throw new Error(error.message);
+    return Array.isArray(data) ? data : [];
   },
 
   /* ---------- 알림 ---------- */
@@ -225,6 +268,11 @@ const TL = {
   // 관리자: 예약·문의 항목 삭제
   async adminInboxDelete(id) {
     const { error } = await sb.from('notifications').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+  },
+  // 관리자: 수신함 전체 비우기
+  async adminInboxClear() {
+    const { error } = await sb.from('notifications').delete().eq('target', '@admin');
     if (error) throw new Error(error.message);
   },
 

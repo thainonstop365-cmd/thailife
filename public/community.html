@@ -932,10 +932,21 @@ async function renderMemberDM(){
   try{ await TL.markDMReadMember(); updateBadge(); }catch(e){}
 }
 
+/* 쪽지 동기화: 쪽지 화면이 열려 있으면 새 메시지를 불러와 읽음 처리, 뱃지 갱신 */
+async function syncMemberDM(){
+  try{
+    if(cur==='dm' && getNick()){ await loadMemberDM(); try{ await TL.markDMReadMember(); }catch(e){} }
+  }catch(e){}
+  updateBadge();
+}
+
 async function loadMemberDM(){
   const box=document.getElementById('dmThread'); if(!box) return;
   let msgs=[];
   try{ msgs=await TL.myDMs(); }catch(e){ box.innerHTML='<div class="empty">쪽지를 불러올 수 없습니다.</div>'; return; }
+  const sig=msgs.length+':'+(msgs.length?msgs[msgs.length-1].id:0)+':'+msgs.filter(m=>m.read_by_admin).length;
+  if(box.dataset.sig===sig) return;
+  box.dataset.sig=sig;
   if(!msgs.length){
     box.innerHTML='<div style="text-align:center;color:var(--sub);font-size:13px;padding:40px 20px">아직 주고받은 쪽지가 없습니다.<br>운영진에게 첫 메시지를 남겨보세요! 🙌</div>';
     return;
@@ -1041,20 +1052,28 @@ async function saveMeet(){
     toast('등록되었습니다'); await renderMeet();
   }catch(e){ alert(e.message); }
 }
-function joinMeet(ts){
+async function joinMeet(ts){
   const n=guard(null); if(!n) return;
-  const a=S('tl_meet',[]); const m=a.find(x=>x.ts===ts); if(!m) return;
-  m.joiners=m.joiners||[];
-  const i=m.joiners.indexOf(n);
-  if(i>=0){ m.joiners.splice(i,1); toast('참여를 취소했습니다'); }
-  else { m.joiners.push(n); toast('참여 완료! 🙌'); }
-  SS('tl_meet',a); renderMeet();
+  const m=S('tl_meet',[]).find(x=>x.ts===ts); if(!m) return;
+  try{
+    // 서버에 저장 (다른 회원 화면에도 반영됨)
+    const next=await TL.joinMeet(m.id);
+    toast(next.includes(n)?'참여 완료! 🙌':'참여를 취소했습니다');
+  }catch(e){ alert('참여 처리 실패: '+e.message); }
+  await renderMeet();
 }
 
 /* ============ 공통 삭제 ============ */
-function delItem(key,ts,rerender){
+async function delItem(key,ts,rerender){
   if(!confirm('삭제할까요?')) return;
-  SS(key,S(key,[]).filter(x=>x.ts!==ts)); toast('삭제되었습니다'); rerender();
+  const p=S(key,[]).find(x=>x.ts===ts);
+  try{
+    // 서버에서 실제로 삭제
+    if(p&&p.id!=null) await TL.postDelete(p.id);
+    SS(key,S(key,[]).filter(x=>x.ts!==ts));
+    toast('삭제되었습니다');
+  }catch(e){ alert('삭제 실패: '+e.message); }
+  await rerender();
 }
 
 /* 공용: 이미지 압축(최대 900px, JPEG) */
@@ -1491,9 +1510,9 @@ function startApp(){ (async function(){
     await loadChat(true);
     TL.onChat(()=>loadChat(false));
     TL.onNotif(()=>updateBadge());
-    TL.onDM(()=>{ updateBadge(); if(cur==='dm') loadMemberDM(); });
+    TL.onDM(()=>syncMemberDM());
     window.addEventListener('tl:auth',async()=>{ await refreshAll(); await go(cur); });
-    setInterval(updateBadge,30000);
+    setInterval(()=>{ if(document.hidden) return; syncMemberDM(); },30000);
   }catch(e){
     console.error(e);
     const m=document.getElementById('main');
