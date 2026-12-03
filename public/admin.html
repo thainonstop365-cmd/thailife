@@ -15,6 +15,7 @@
 
 <link rel="stylesheet" href="./vendor/leaflet.css">
 <script src="./vendor/leaflet.js"></script>
+<script src="./tiles.js"></script>
 <style>
 :root{
   --bg:#101e30; --panel:#182a44; --panel2:#132339; --line:#2e4a6a;
@@ -2379,7 +2380,7 @@ function init(){
 
   if(!pickmap){
     pickmap=L.map('pickmap',{zoomControl:true}).setView(REGIONS[0].center,REGIONS[0].zoom);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'&copy; OSM &copy; CARTO'}).addTo(pickmap);
+    TLTiles.add(pickmap,{theme:'dark'});   // 지도 배경 설정은 tiles.js 에 있습니다
     pickmap.on('click',e=>{
       document.getElementById('fLat').value=e.latlng.lat.toFixed(6);
       document.getElementById('fLng').value=e.latlng.lng.toFixed(6);

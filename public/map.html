@@ -21,6 +21,7 @@
 <!-- 타이라이프 지도 · 공개 배포판 -->
 <link rel="stylesheet" href="./vendor/leaflet.css">
 <script src="./vendor/leaflet.js"></script>
+<script src="./tiles.js"></script>
 <style>
 :root{
   --bg:#e9efe8; --panel:#f7faf5; --panel2:#e2eae1; --line:#c6d6c9;
@@ -539,9 +540,7 @@ function closeQR(){ document.getElementById('qrModal').classList.remove('on'); }
 // ---------- state ----------
 let curRegion=DATA[0], curCat='all', markers=[];
 const map=L.map('map',{zoomControl:true,scrollWheelZoom:true});
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
-  maxZoom:19, attribution:'&copy; OpenStreetMap &copy; CARTO'
-}).addTo(map);
+TLTiles.add(map,{theme:'soft'});   // 지도 배경 설정은 tiles.js 에 있습니다
 
 // region chips
 const regionRow=document.getElementById('regionRow');
