@@ -1,0 +1,2522 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>타이맵 관리자 · 장소 등록</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="icon" type="image/x-icon" href="./favicon.ico">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{
+  --bg:#101e30; --panel:#182a44; --panel2:#132339; --line:#2e4a6a;
+  --ink:#dfe9f6; --sub:#93accb; --gold:#f5b545; --red:#f06079; --green:#3fcf93;
+  --c-food:#f58a48; --c-night:#ef62ab; --c-spa:#3fcf93; --c-sight:#f5b545; --c-stay:#5f9ff0;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font-family:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;padding-bottom:60px}
+
+/* 로그인 */
+#gate{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px}
+.gatebox{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px 24px;text-align:center}
+.gatebox h2{font-size:20px;margin-bottom:6px}
+.gatebox p{color:var(--sub);font-size:12.5px;margin-bottom:18px;line-height:1.6}
+
+header{max-width:1240px;margin:0 auto;padding:20px 18px 6px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand .eyebrow{color:var(--gold);font-size:11px;letter-spacing:.26em;font-weight:700}
+.brand h1{font-size:22px;font-weight:900;margin-top:4px}
+.headbtns{display:flex;gap:8px;flex-wrap:wrap}
+
+.wrap{max-width:1240px;margin:0 auto;padding:14px 18px;display:grid;gap:16px}
+@media(min-width:1000px){.wrap{grid-template-columns:minmax(0,420px) minmax(0,1fr);align-items:start}}
+
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.box h3{font-size:15px;font-weight:900;margin-bottom:4px}
+.box .hint{color:var(--sub);font-size:12px;line-height:1.6;margin-bottom:14px}
+
+label{display:block;font-size:12px;font-weight:800;color:var(--sub);margin:12px 0 5px}
+label .req{color:var(--red)}
+input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  border-radius:10px;padding:11px 12px;font-size:14px;font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)}
+textarea{resize:vertical;min-height:76px;line-height:1.6}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.btn{border:none;border-radius:10px;padding:11px 16px;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:.15s}
+.btn:hover{opacity:.88}
+.btn-gold{background:var(--gold);color:#1d2740}
+.btn-line{background:transparent;border:1px solid var(--line);color:var(--sub)}
+.btn-red{background:transparent;border:1px solid var(--red);color:var(--red)}
+.btn-green{background:var(--green);color:#171126}
+.btn-sm{padding:7px 11px;font-size:12px;border-radius:8px}
+.btnrow{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+
+#pickmap{height:220px;border-radius:12px;border:1px solid var(--line);margin-top:8px}
+.leaflet-container{background:#081120}
+.mk{width:24px;height:24px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);border:2px solid rgba(255,255,255,.85);
+  display:flex;align-items:center;justify-content:center}
+.mk span{transform:rotate(45deg);font-size:11px}
+
+/* 리스트 */
+.tabs{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;border:1px solid var(--line);background:var(--panel2);color:var(--sub);border-radius:999px;
+  padding:8px 13px;font-size:12.5px;font-weight:700;cursor:pointer}
+.tab.on{background:var(--gold);border-color:var(--gold);color:#1d2740}
+.tab .n{opacity:.65;font-weight:400;margin-left:3px;font-size:11px}
+
+.item{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-top:9px;border-left:4px solid var(--line)}
+.item.food{border-left-color:var(--c-food)}.item.night{border-left-color:var(--c-night)}
+.item.spa{border-left-color:var(--c-spa)}.item.sight{border-left-color:var(--c-sight)}
+.item.stay{border-left-color:var(--c-stay)}
+.item-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.item-name{font-weight:800;font-size:14.5px;line-height:1.35}
+.item-name .new{color:var(--green);font-size:11px;margin-left:5px}
+.item-meta{color:var(--sub);font-size:11.5px;margin-top:4px}
+.item-tip{color:#cfc7e2;font-size:12.5px;line-height:1.55;margin-top:6px}
+.item-btns{display:flex;gap:6px;margin-top:9px}
+.tagcat{flex:0 0 auto;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;color:#122036}
+.tagcat.food{background:var(--c-food)}.tagcat.night{background:var(--c-night)}
+.tagcat.spa{background:var(--c-spa)}.tagcat.sight{background:var(--c-sight)}
+.tagcat.stay{background:var(--c-stay)}
+.badge-src{font-size:10px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--sub);margin-left:6px}
+.empty{color:var(--sub);font-size:13px;text-align:center;padding:34px 10px;line-height:1.7}
+
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:var(--green);color:#171126;
+  padding:11px 20px;border-radius:999px;font-weight:800;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:9998}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.statbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.stat{flex:1;min-width:78px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:19px;font-weight:900}
+.stat span{color:var(--sub);font-size:11px}
+
+/* 커뮤니티 관리 */
+.mtable{width:100%;border-collapse:collapse;font-size:12.5px}
+.mtable th{color:var(--sub);font-size:11px;text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+.mtable td{padding:9px;border-bottom:1px solid var(--line);vertical-align:middle}
+.mtable tr:hover td{background:var(--panel2)}
+.tblwrap{overflow-x:auto}
+.pill{display:inline-block;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px}
+.pill.ok{background:#2c2151;color:var(--green)}
+.pill.no{background:#3d2436;color:var(--red)}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.statcard{background:var(--panel2);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:12px;padding:14px;text-align:center}
+.statcard b{display:block;font-size:24px;font-weight:900;color:var(--gold);text-shadow:0 0 14px rgba(245,181,69,.22)}
+.statcard span{color:var(--sub);font-size:11.5px}
+.bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:99px}
+body{background:
+  radial-gradient(1100px 480px at 85% -8%, rgba(245,181,69,.07), transparent 60%),
+  radial-gradient(900px 520px at -12% 28%, rgba(63,207,147,.05), transparent 60%),
+  radial-gradient(760px 420px at 55% 108%, rgba(95,159,240,.06), transparent 60%),
+  var(--bg)}
+
+/* OSM 임포터 */
+#osmWrap{max-width:1240px;margin:0 auto;padding:14px 18px}
+#osmWrap .wrap{display:grid;gap:14px;padding:0;max-width:none}
+@media(min-width:1000px){#osmWrap .wrap{grid-template-columns:minmax(0,340px) minmax(0,1fr);align-items:start}}
+.catgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px}
+.catbtn{border:1px solid var(--line);background:var(--panel2);color:var(--sub);border-radius:9px;
+  padding:9px 8px;font-size:12.5px;font-weight:700;cursor:pointer;text-align:left;transition:.15s;font-family:inherit}
+.catbtn.on{border-color:currentColor}
+.catbtn[data-c=food].on{background:rgba(245,138,72,.16);color:var(--c-food)}
+.catbtn[data-c=night].on{background:rgba(239,98,171,.16);color:var(--c-night)}
+.catbtn[data-c=spa].on{background:rgba(63,207,147,.16);color:var(--c-spa)}
+.catbtn[data-c=sight].on{background:rgba(245,181,69,.16);color:var(--c-sight)}
+.catbtn[data-c=stay].on{background:rgba(95,159,240,.16);color:var(--c-stay)}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid var(--line);border-top-color:var(--gold);
+  border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar input[type=search]{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--line);
+  color:var(--ink);border-radius:10px;padding:9px 12px;font-size:13px;font-family:inherit}
+.cnt{color:var(--gold);font-weight:900}
+#osmWrap .item{display:flex;gap:11px;align-items:flex-start}
+#osmWrap .item.dup{opacity:.5}
+#osmWrap .item input[type=checkbox]{width:auto;flex:0 0 auto;margin-top:3px;transform:scale(1.15)}
+.iname{font-weight:800;font-size:14px;line-height:1.35;word-break:break-word}
+.imeta{color:var(--sub);font-size:11px;margin-top:3px;line-height:1.5;word-break:break-all}
+.pill.ko{background:#1c3a33;color:var(--green)}
+.korow{display:flex;gap:7px;margin-top:7px;flex-wrap:wrap}
+.korow input{flex:1;min-width:140px;padding:7px 10px;font-size:12.5px;background:var(--panel);
+  border:1px solid var(--line);color:var(--ink);border-radius:8px;font-family:inherit}
+.korow select{flex:0 0 auto;width:auto;padding:7px 9px;font-size:12px;background:var(--panel);
+  border:1px solid var(--line);color:var(--ink);border-radius:8px;font-family:inherit}
+.note{background:var(--panel2);border-left:3px solid var(--gold);border-radius:9px;padding:10px 12px;
+  color:#c9d8ea;font-size:11.5px;line-height:1.7;margin-top:12px}
+
+.stat.on{border-color:var(--gold);background:var(--panel);box-shadow:0 0 0 1px var(--gold) inset}
+.stat{transition:.15s}
+.stat:hover{border-color:var(--gold)}
+</style>
+</head>
+<body>
+
+<!-- 로그인 -->
+<div id="gate">
+  <div class="gatebox">
+    <div class="eyebrow" style="color:var(--gold);font-size:11px;letter-spacing:.26em;font-weight:700">THAI MAP ADMIN</div>
+    <h2 style="margin-top:8px">관리자 로그인</h2>
+    <p>관리자로 등록된 <b style="color:var(--gold)">핸드폰번호</b>와 비밀번호로 로그인하세요.</p>
+    <input id="gateEmail" type="tel" placeholder="핸드폰번호 (예: 010-1234-5678)" style="width:100%;margin-bottom:8px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:11px 13px;font-size:14px;font-family:inherit">
+    <input type="password" id="pw" placeholder="비밀번호" onkeydown="if(event.key==='Enter')login()">
+    <div style="margin-top:12px"><button class="btn btn-gold" style="width:100%" onclick="login()">로그인</button></div>
+    <div id="pwerr" style="color:var(--red);font-size:12px;margin-top:10px;min-height:16px"></div>
+  </div>
+</div>
+
+<header>
+  <div class="brand">
+    <div class="eyebrow">THAI MAP · 관리자</div>
+    <h1>통합 관리자</h1>
+  </div>
+  <div class="headbtns">
+    <button class="btn btn-gold btn-sm" id="secMapBtn" onclick="setSection('map')">🗺 지도 관리</button>
+    <button class="btn btn-line btn-sm" id="secCommBtn" onclick="setSection('comm')">👥 커뮤니티 관리</button>
+    <button class="btn btn-line btn-sm" onclick="exportJSON()">JSON 내보내기</button>
+    <button class="btn btn-line btn-sm" onclick="document.getElementById('imp').click()">JSON 불러오기</button>
+    <input type="file" id="imp" accept="application/json" style="display:none" onchange="importJSON(this)">
+    <button class="btn btn-line btn-sm" onclick="changePw()">비밀번호 변경</button>
+    <button class="btn btn-line btn-sm" id="secOsmBtn" onclick="setSection('osm')">🗺 OSM 임포터</button>
+    <a class="btn btn-line btn-sm" href="./community.html" style="text-decoration:none;display:inline-block">커뮤니티 →</a>
+    <a class="btn btn-line btn-sm" href="./index.html" style="text-decoration:none;display:inline-block">지도 →</a>
+  </div>
+</header>
+
+<div class="wrap" id="mapWrap">
+  <!-- 등록 폼 -->
+  <div class="box">
+    <div class="tabs" style="margin-bottom:14px">
+      <button class="tab on" id="modeNew" onclick="setMode('new')">＋ 새 장소 등록</button>
+      <button class="tab" id="modeBk" onclick="setMode('bk')">🔗 기존 장소 예약 연결</button>
+    </div>
+
+    <!-- 기존 장소 예약 연결 모드 -->
+    <div id="bkPanel" style="display:none">
+      <h3>기존 장소에 예약 연결</h3>
+      <p class="hint">사이트에 이미 등록된 장소(내장 데이터 포함)를 골라 예약 버튼을 붙일 수 있습니다.</p>
+
+      <div class="btnrow" style="margin-top:0;margin-bottom:4px">
+        <button class="btn btn-line btn-sm" onclick="openDefaultContact()">기본 연락처 설정</button>
+      </div>
+
+      <label>지역</label>
+      <select id="bRegion" onchange="fillBaseList()"></select>
+
+      <label>장소 선택 <span class="req">*</span></label>
+      <select id="bPlace" onchange="loadBaseBk()"></select>
+
+      <label>연결 방식</label>
+      <select id="bType" onchange="updateBkPlaceholder2()">
+        <option value="line">LINE</option>
+        <option value="kakao">카카오톡</option>
+        <option value="whatsapp">WhatsApp</option>
+        <option value="tel">전화</option>
+        <option value="url">웹사이트 / 기타 링크</option>
+      </select>
+
+      <label>연결 링크 <span class="req">*</span></label>
+      <input id="bLink" placeholder="https://line.me/ti/p/~아이디">
+
+      <label>QR / 안내 이미지 (선택)</label>
+      <div class="row2" style="align-items:start">
+        <div>
+          <input type="file" id="bImgFile" accept="image/*" style="padding:8px;font-size:12px" onchange="readQR2(this)">
+          <input id="bImg" placeholder="이미지 URL" style="margin-top:6px" oninput="previewQR2()">
+        </div>
+        <div id="qrPrev2" style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+          min-height:104px;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:11.5px;padding:8px">미리보기</div>
+      </div>
+
+      <label>버튼 문구</label>
+      <input id="bLabel" placeholder="예약 문의">
+
+      <div class="btnrow">
+        <button class="btn btn-gold" onclick="saveBaseBk()">예약 연결 저장</button>
+        <button class="btn btn-red" onclick="removeBaseBk()">이 장소 연결 해제</button>
+        <button class="btn btn-line" onclick="applyAllRegion()">이 지역 전체에 적용</button>
+      </div>
+
+      <div id="bkListWrap" style="margin-top:20px;padding-top:14px;border-top:1px dashed var(--line)">
+        <h3 style="font-size:14px">예약 연결된 장소</h3>
+        <div id="bkList"></div>
+      </div>
+    </div>
+
+    <!-- 신규 등록 모드 -->
+    <div id="newPanel">
+    <h3 id="formTitle">새 장소 등록</h3>
+    <p class="hint">지도를 클릭하거나 좌표를 직접 입력해 위치를 지정하세요. 등록한 장소는 브라우저에 저장되고 사이트에 바로 반영됩니다.</p>
+
+    <label>지역 <span class="req">*</span></label>
+    <select id="fRegion"></select>
+
+    <label>카테고리 <span class="req">*</span></label>
+    <select id="fCat">
+      <option value="food">🍜 맛집</option>
+      <option value="night">🍸 유흥·나이트</option>
+      <option value="spa">💆 마사지·스파</option>
+      <option value="sight">🛕 관광지</option>
+      <option value="stay">🏨 숙소·호텔</option>
+    </select>
+
+    <label>장소 이름 <span class="req">*</span></label>
+    <input id="fName" placeholder="예: 보이드 클럽 (VOID)">
+
+    <div class="row2">
+      <div><label>평점 (0~5)</label><input id="fRating" type="number" step="0.1" min="0" max="5" placeholder="4.8"></div>
+      <div><label>리뷰 수</label><input id="fCount" type="number" min="0" placeholder="2274"></div>
+    </div>
+
+    <label>주소 / 위치 설명</label>
+    <input id="fAddr" placeholder="예: One Complex, Rama 9">
+
+    <label>추천 팁 / 설명</label>
+    <textarea id="fTip" placeholder="예: 2026년 태국 1위 EDM 클럽. 입장 500밧(1드링크 포함), 새벽 3시 45분까지."></textarea>
+
+    <label>구글맵 링크 또는 Place ID (선택)</label>
+    <input id="fPid" placeholder="구글맵 URL을 붙여넣거나 Place ID 입력">
+
+    <!-- 예약 설정 -->
+    <div style="margin-top:20px;padding-top:16px;border-top:1px dashed var(--line)">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+        <span style="font-size:15px;font-weight:900">예약 연결 설정</span>
+        <label style="margin:0;display:flex;align-items:center;gap:5px;color:var(--gold)">
+          <input type="checkbox" id="fBkOn" style="width:auto" onchange="toggleBk()">
+          <span style="font-size:12px;font-weight:800">사용</span>
+        </label>
+      </div>
+      <p class="hint" style="margin-bottom:0">켜면 사이트 카드에 "예약 문의" 버튼이 표시됩니다. 기본 연락처를 저장해두면 자동으로 채워집니다.</p>
+
+      <div id="bkFields" style="display:none">
+        <div class="btnrow" style="margin-top:12px;margin-bottom:0">
+          <button class="btn btn-line btn-sm" onclick="applyDefaultContact()">기본 연락처 불러오기</button>
+          <button class="btn btn-line btn-sm" onclick="openDefaultContact()">기본 연락처 설정</button>
+        </div>
+
+        <label>연결 방식</label>
+        <select id="fBkType" onchange="updateBkPlaceholder()">
+          <option value="line">LINE</option>
+          <option value="kakao">카카오톡</option>
+          <option value="whatsapp">WhatsApp</option>
+          <option value="tel">전화</option>
+          <option value="url">웹사이트 / 기타 링크</option>
+        </select>
+
+        <label>연결 링크 <span class="req">*</span></label>
+        <input id="fBkLink" placeholder="https://line.me/ti/p/~아이디">
+
+        <label>QR / 안내 이미지 (선택) — 클릭 시 위 링크로 이동</label>
+        <div class="row2" style="align-items:start">
+          <div>
+            <input type="file" id="fBkImgFile" accept="image/*" style="padding:8px;font-size:12px" onchange="readQR(this)">
+            <div style="color:var(--sub);font-size:11px;margin-top:5px;line-height:1.5">이미지 업로드 또는 아래에 URL 입력</div>
+            <input id="fBkImg" placeholder="이미지 URL" style="margin-top:6px" oninput="previewQR()">
+          </div>
+          <div id="qrPrev" style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+            min-height:104px;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:11.5px;padding:8px">
+            미리보기
+          </div>
+        </div>
+
+        <label>버튼 문구</label>
+        <input id="fBkLabel" placeholder="예약 문의">
+      </div>
+    </div>
+
+
+    <label style="margin-top:16px">위치 지정 <span class="req">*</span> — 지도를 클릭하세요</label>
+    <div class="row2">
+      <div><input id="fLat" placeholder="위도 (lat)" oninput="syncPin()"></div>
+      <div><input id="fLng" placeholder="경도 (lng)" oninput="syncPin()"></div>
+    </div>
+    <div id="pickmap"></div>
+
+    <label><input type="checkbox" id="fNew" style="width:auto;margin-right:6px;vertical-align:-2px">신규 오픈 표시 (🆕)</label>
+
+    <div class="btnrow">
+      <button class="btn btn-gold" id="saveBtn" onclick="savePlace()">등록하기</button>
+      <button class="btn btn-line" onclick="resetForm()">초기화</button>
+    </div>
+    </div><!-- /newPanel -->
+  </div>
+
+  <!-- 목록 -->
+  <div class="box">
+    <h3>전체 장소 관리</h3>
+    <p class="hint">사이트에 표시되는 모든 장소입니다. 내장 장소는 <b>숨김</b> 처리하면 사이트에서 사라집니다.</p>
+
+    <div class="tabs" style="margin-bottom:10px">
+      <button class="tab on" id="vAll" onclick="setView('all')">전체</button>
+      <button class="tab" id="vMine" onclick="setView('mine')">직접 등록</button>
+      <button class="tab" id="vHidden" onclick="setView('hidden')">숨김</button>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <button class="btn btn-line btn-sm" onclick="checkAllVisible(true)">☑ 전체 선택</button>
+      <button class="btn btn-line btn-sm" onclick="checkAllVisible(false)">☐ 선택 해제</button>
+    </div>
+    <div id="bulkBar" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;background:var(--panel2);
+      border:1px solid var(--gold);border-radius:11px;padding:10px 13px;margin-bottom:12px">
+      <b style="font-size:13px"><span id="bulkCnt" style="color:var(--gold)">0</span>곳 선택됨</b>
+      <button class="btn btn-red btn-sm" onclick="bulkDelete()">🗑 선택 삭제</button>
+      <button class="btn btn-line btn-sm" onclick="bulkHideToggle(false)">숨기기</button>
+      <button class="btn btn-green btn-sm" onclick="bulkHideToggle(true)">다시 표시</button>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="statbar" id="statbar"></div>
+    <div id="listHdr" style="display:flex;align-items:center;gap:4px;padding:10px 2px 8px;border-bottom:1px solid var(--line);margin-bottom:10px"></div>
+    <div id="list"></div>
+  </div>
+</div>
+
+
+<!-- ===== 커뮤니티 관리 ===== -->
+<div id="commWrap" style="display:none;max-width:1240px;margin:0 auto;padding:14px 18px">
+  <div class="tabs" style="margin-bottom:14px">
+    <button class="tab on" id="ct-stats" onclick="commTab('stats')">📊 통계</button>
+    <button class="tab" id="ct-members" onclick="commTab('members')">👥 회원 관리</button>
+    <button class="tab" id="ct-content" onclick="commTab('content')">📝 게시글 관리</button>
+    <button class="tab" id="ct-chat" onclick="commTab('chat')">💬 채팅 관리</button>
+    <button class="tab" id="ct-coupon" onclick="commTab('coupon')">🎟 쿠폰·알림</button>
+    <button class="tab" id="ct-booking" onclick="commTab('booking')">📅 예약·문의</button>
+    <button class="tab" id="ct-dm" onclick="commTab('dm')">✉️ 쪽지 <span id="dmBadge" style="display:none;background:#ff4444;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;margin-left:2px"></span></button>
+    <button class="tab" id="ct-rooms" onclick="commTab('rooms')">💬 단톡방</button>
+    <button class="tab" id="ct-support" onclick="commTab('support')">🎧 고객센터 설정</button>
+  </div>
+  <div class="box" id="commBody"></div>
+</div>
+
+<div id="osmWrap" style="display:none">
+<div class="wrap">
+  <!-- 좌: 검색 조건 -->
+  <div class="box">
+    <h3>1. 조회 조건</h3>
+    <p class="hint">OpenStreetMap에서 무료로 장소를 불러옵니다. (API 키 불필요 · ODbL 라이선스)</p>
+
+    <label>지역</label>
+    <select id="osm_region"></select>
+
+    <label>반경 (km)</label>
+    <select id="osm_radius">
+      <option value="3">3km — 중심가만</option>
+      <option value="6" selected>6km — 시내 (권장)</option>
+      <option value="12">12km — 광역</option>
+      <option value="25">25km — 전체</option>
+    </select>
+
+    <label>카테고리 (복수 선택)</label>
+    <div class="catgrid" id="osm_catGrid"></div>
+
+    <label style="margin-top:14px;display:flex;align-items:center;gap:7px;color:var(--ink);font-size:12.5px">
+      <input type="checkbox" id="osm_needAddr" style="width:auto;transform:scale(1.1)">
+      <span>주소 정보가 없는 곳은 제외</span>
+    </label>
+    <div style="color:var(--sub);font-size:11px;line-height:1.6;margin-top:4px">OSM은 주소 태그가 없는 장소가 많습니다. <b style="color:var(--gold)">해제한 뒤 목록에서 "📍 주소 자동 채우기"</b>를 쓰면 좌표로 주소를 조회해 채워줍니다.</div>
+
+    <label>최대 결과 수</label>
+    <select id="osm_limit">
+      <option value="60">60개</option>
+      <option value="120" selected>120개</option>
+      <option value="250">250개</option>
+    </select>
+
+    <div style="margin-top:16px">
+      <button class="btn btn-gold" style="width:100%;padding:13px" id="osm_goBtn" onclick="OSMI.fetchOSM()">🔍 OSM에서 불러오기</button>
+    </div>
+    <div id="osm_status"></div>
+
+    <div class="note">
+      <b style="color:var(--gold)">💡 사용 순서</b><br>
+      ① 조회 → ② 원하는 곳 체크 → ③ 한국어 이름 입력 → ④ JSON 내보내기 → ⑤ 관리자 페이지에서 "JSON 불러오기"<br><br>
+      <b>이미 등록된 곳</b>은 좌표로 자동 대조해 <span style="color:var(--red)">중복</span> 표시되고 기본 선택에서 제외됩니다.<br><br>
+      <b style="color:var(--gold)">📍 주소가 비어있는 경우</b><br>
+      OSM은 주소 태그가 없는 장소가 많습니다. 목록의 주소 칸에 직접 입력하시면 그대로 저장됩니다.
+      구글맵 링크는 <b>좌표 + 원어 상호명</b>으로 생성되어 주소가 없어도 정확히 연결됩니다.
+    </div>
+  </div>
+
+  <!-- 우: 결과 -->
+  <div class="box">
+    <h3>2. 선별 & 한국어 이름</h3>
+    <p class="hint">체크한 항목만 내보내집니다. 한국어 이름을 비워두면 원래 이름이 그대로 사용됩니다.</p>
+
+    <div class="toolbar">
+      <input type="search" id="osm_q" placeholder="🔍 이름 검색" oninput="OSMI.renderList()">
+      <button class="btn btn-line btn-sm" id="osm_fillBtn" onclick="OSMI.fillAddresses()">📍 주소 자동 채우기</button>
+      <button class="btn btn-line btn-sm" onclick="OSMI.selectAll(true)">전체 선택</button>
+      <button class="btn btn-line btn-sm" onclick="OSMI.selectAll(false)">전체 해제</button>
+      <label style="margin:0;display:flex;align-items:center;gap:5px;color:var(--sub)">
+        <input type="checkbox" id="osm_hideDup" checked onchange="OSMI.renderList()" style="width:auto">
+        <span style="font-size:12px;font-weight:700">중복 숨기기</span>
+      </label>
+      <span style="margin-left:auto;font-size:12.5px">선택 <span class="cnt" id="osm_selCnt">0</span> / <span id="osm_totCnt">0</span></span>
+    </div>
+
+    <div id="osm_list"><div class="empty">왼쪽에서 조건을 선택하고<br><b>OSM에서 불러오기</b>를 눌러주세요 🗺</div></div>
+
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn btn-green" id="osm_expBtn" onclick="OSMI.exportJSON()" disabled>📥 선택 항목 JSON 내보내기</button>
+      <button class="btn btn-line" onclick="OSMI.copyJSON()" id="osm_copyBtn" disabled>클립보드 복사</button>
+    </div>
+  </div>
+</div>
+
+
+</div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./config.js"></script>
+<script src="./tl-api.js"></script>
+<script>
+/* SDK·config·tl-api 로드 확인 후 앱 시작 */
+window.__bootTL = function(startFn){
+  var tries = 0;
+  (function wait(){
+    if (window.TL && window.supabase) { startFn(); return; }
+    if (tries++ > 100) {  // 10초 대기 후 실패 안내
+      var m = document.getElementById('main') || document.body;
+      if (m) m.innerHTML = '<div style="padding:40px;text-align:center;font-family:sans-serif">'
+        + '<h3>서버 연결에 실패했습니다</h3>'
+        + '<p style="color:#888;font-size:14px">인터넷 연결 또는 광고 차단 프로그램을 확인한 뒤<br>'
+        + '<a href="javascript:location.reload()" style="color:#c9a227">새로고침</a>해주세요.</p></div>';
+      return;
+    }
+    setTimeout(wait, 100);
+  })();
+};
+</script>
+<script>
+let PLACES=[], HIDDEN=[], BOOKINGS={};
+const _cache={};
+function cS(k,d){ return _cache[k]!==undefined?_cache[k]:d; }
+function cSS(k,v){
+  _cache[k]=v;
+  // 서버에 저장해야 하는 설정성 키는 자동 반영
+  try{
+    if(k==='tl_support') pushSetting('support',v);
+    else if(k==='tl_banned') pushSetting('banned',v);
+  }catch(e){}
+}
+async function pushSetting(k,v){ try{ await TL.setSetting(k,v); }catch(e){ alert('저장 실패: '+e.message); } }
+async function svSupport(o){ await pushSetting('support',o); }
+async function svBanned(l){ await pushSetting('banned',l); }
+
+const ZONE_GEO={
+ bkk:[['sukhumvit','수쿰빗·프롬퐁',13.7300,100.5690,2.2],
+      ['thonglor','통로·에까마이',13.7290,100.5830,2.0],
+      ['siam','시암·프라투남',13.7460,100.5350,2.0],
+      ['silom','실롬·사톤',13.7250,100.5300,2.2],
+      ['rca','RCA·라마9',13.7530,100.5740,3.0],
+      ['oldtown','카오산·구시가',13.7590,100.4990,3.5],
+      ['riverside','리버사이드·차이나타운',13.7400,100.5100,2.5],
+      ['nana','나나·아속',13.7440,100.5560,1.5]],
+ pty:[['walking','워킹스트리트·남파타야',12.9250,100.8720,2.0],
+      ['central','센트럴 파타야',12.9350,100.8850,1.8],
+      ['naklua','나끌루아·북파타야',12.9650,100.8880,3.0],
+      ['jomtien','조미티엔·프라땀낙',12.9050,100.8700,3.5]],
+ cnx:[['nimman','님만해민',18.7960,98.9680,1.5],
+      ['oldcity','올드시티(성벽 안)',18.7880,98.9860,1.5],
+      ['riverside','삥강변·나이트바자',18.7870,99.0000,1.5],
+      ['suthep','도이수텝 방면',18.7900,98.9400,6.0]]
+};
+function zoneOf(rid,lat,lng){
+  const zs=ZONE_GEO[rid]; if(!zs) return 'etc';
+  const R=6371, t=Math.PI/180;
+  let best='etc', bd=1e9;
+  for(const [k,,zla,zlo,zr] of zs){
+    const dLa=(zla-lat)*t, dLo=(zlo-lng)*t;
+    const x=Math.sin(dLa/2)**2+Math.cos(lat*t)*Math.cos(zla*t)*Math.sin(dLo/2)**2;
+    const d=2*R*Math.asin(Math.sqrt(x));
+    if(d<=zr && d<bd){ bd=d; best=k; }
+  }
+  return best;
+}
+
+/* ===== 설정 ===== */
+const REGIONS=[
+ {id:'bkk',name:'방콕',center:[13.744,100.52],zoom:11},
+ {id:'pty',name:'파타야',center:[12.935,100.885],zoom:12},
+ {id:'cnx',name:'치앙마이',center:[18.789,98.98],zoom:12},
+ {id:'cri',name:'치앙라이',center:[19.885,99.815],zoom:11},
+ {id:'pai',name:'빠이',center:[19.345,98.447],zoom:13},
+ {id:'kkc',name:'콘깬',center:[16.437,102.828],zoom:12},
+ {id:'udn',name:'우돈타니 (이싼)',center:[17.411,102.793],zoom:12},
+ {id:'brm',name:'부리람',center:[14.85,103.05],zoom:10}
+];
+const CAT_LABEL={food:'맛집',night:'나이트',spa:'스파',sight:'관광',stay:'숙소'};
+const CAT_ICON={food:'🍜',night:'🍸',spa:'💆',sight:'🛕',stay:'🏨'};
+const CAT_COLOR={food:'#f58a48',night:'#ef62ab',spa:'#3fcf93',sight:'#f5b545',stay:'#5f9ff0'};
+const KEY='thaimap_admin_places';
+const BKKEY='thaimap_bookings';      // 내장 장소용 예약 매핑
+const CTKEY='thaimap_default_contact'; // 기본 연락처
+const PWKEY='thaimap_admin_pw';
+
+/* 사이트 내장 장소 목록 (예약 연결용) */
+const BASE={
+ bkk:[['롱로스 (RONGROS)','food'],['디 아일랜드 방콕','food'],['카쫀 (Kajohn) 남부요리','food'],['더 식스 (THE SIXTH)','food'],['옥타브 루프탑 바','night'],['사나이 루프탑 바 (카오산)','night'],['스타라이트 루프탑 바','night'],['뷰 루프탑 방콕','night'],['오닉스 (ONYX) — RCA','night'],['루트66 (Route66) — RCA','night'],['레벨스 (Levels) — 수쿰빗','night'],['슈가 클럽 (Sugar Club)','night'],['더 클럽 카오산 (The Club)','night'],['더 원 카오산 (The One)','night'],['타완댕 저먼 브루어리','night'],['보이드 클럽 (VOID) 🆕','night'],['엘리시움 이머시브 클럽 🆕','night'],['싱싱 시어터 (Sing Sing) 🆕','night'],['빔 (BEAM) — 통로','night'],['인새니티 (Insanity)','night'],['어밴던드 맨션 🆕','night'],['스피커박스 라이브하우스 🆕','night'],['어보브 일레븐 루프탑','night'],['어퍼 하우스 (Upper House) 🆕','night'],['돕앤더티 (Dope & Dirty) 🆕','night'],['404 클럽 낫파운드 🆕','night'],['왓츠해픈드 (What\'s Happened) 🆕','night'],['살론 (SALONE) 🆕','night'],['하우스 오브 사보이 🆕','night'],['G.O.T 방콕 (GOT Bangkok) 🆕','night'],['바카라 (BACCARAT) 🆕','night'],['트루스 오어 데어 (통로) 🆕','night'],['살롱 키쿠 (Salon Kiku) 🆕','night'],['무스타치 (Mustache)','night'],['하바나 소셜 (Havana Social)','night'],['티추카 루프탑 바','night'],['타이타이 마사지 프롬퐁','spa'],['타이타이 마사지 아속','spa'],['로프트 타이 스파 (수쿰빗 38)','spa'],['타이타이 마사지 나나','spa'],['왓프라깨오 (에메랄드 사원)','sight'],['왓아룬 (새벽 사원)','sight'],['왓수탓','sight'],['왕궁 (그랜드 팰리스)','sight'],['그랑데 센터포인트 수쿰빗 55','stay'],['힐튼 수쿰빗 방콕','stay'],['S31 수쿰빗 호텔','stay'],['아카라 방콕','stay'],['더 그래비티크 호텔 카오산','stay'],['라위깐라야 웰니스 리조트','stay']],
+ pty:[['할란스 파타야','food'],['스카이바 서머 클럽','food'],['더 콜렉티브 파타야','food'],['문 웨일 (Moon Whale)','night'],['잘와 클럽 (JALWA)','night'],['릴라 클럽 (Leela)','night'],['더 스톤스 하우스','night'],['클럽 인섬니아 (Insomnia)','night'],['808 나이트클럽','night'],['더 원 마사지','spa'],['실라돈 스파','spa'],['티트리 스파','spa'],['진리의 성전 (Sanctuary of Truth)','sight'],['미니 시암','sight'],['타이거 파크 파타야','sight'],['두짓타니 파타야','stay'],['하드록 호텔 파타야','stay'],['가든 클리프 리조트 & 스파','stay'],['생추어리 리조트 파타야','stay']],
+ cnx:[['가든 투 테이블','food'],['마담 리 란나 & 난양','food'],['롯라문 (Rodlamun)','food'],['어나더 월드','food'],['어라이즈 루프탑 바 (님만)','night'],['푸라비다 바 (원님만)','night'],['카멜리아 카페 & 뮤직바','night'],['수르 바 (Surr Bar)','night'],['조 인 옐로우 (Zoe in Yellow)','night'],['웜업 카페 (Warm Up Cafe)','night'],['앤티크 마사지','spa'],['지라 스파 (Zira Spa)','spa'],['더 홈 마사지 & 스파','spa'],['드 레스트 스파 (님만)','spa'],['왓체디루앙','sight'],['왓프라싱','sight'],['왓팔랏 (Wat Pha Lad)','sight'],['왓우몽 (터널 사원)','sight'],['호텔 센사이 님만','stay'],['하우스 (House)','stay'],['U 님만 치앙마이','stay'],['G 님만 치앙마이','stay'],['아트 마이 갤러리 호텔','stay'],['더 치앙마이 올드타운 호텔','stay']],
+ cri:[['홈짠 (Homchan)','food'],['타완댕 마하손 치앙라이','night'],['바랍 (Barrab)','food'],['치윗 탐마다','food'],['시아미스 스파','spa'],['타임 타이 마사지 (TYME)','spa'],['라차야 마사지','spa'],['왓롱쿤 (백색 사원)','sight'],['더 리버리 바이 까타타니','stay'],['르 메르디앙 치앙라이 리조트','stay'],['까띨리야 마운틴 리조트 & 스파','stay']],
+ pai:[['투 시스터즈','food'],['센트리코 (멕시칸)','food'],['저크 스팟 (Jerk Spot)','food'],['재즈 하우스','night'],['트웬티투 스피크이지','night'],['바이닐 스카이 라운지','night'],['빠이 캐년','sight'],['빠이 빌리지 부티크 리조트','stay'],['리버리 시암 리조트','stay'],['더 오이아 빠이 리조트','stay']],
+ kkc:[['깬 (I KAEN)','food'],['엔 콘깬 (이자카야)','food'],['CQK 훠궈 (센트럴 콘깬)','food'],['깬깨우 라이브하우스 & 루프탑','night'],['바비 바 (Bobby Bar)','night'],['에덴 바 & 레스토랑','night'],['업 바 (UP BAR)','night'],['지라팟 건강 마사지','spa'],['아룬사바이 마사지 & 스파','spa'],['왓농왕 (프라 마하탓 깬나콘)','sight'],['콘깬 국립박물관','sight'],['븡깬나콘 호수','sight'],['애드립 콘깬','stay'],['풀만 콘깬 라자 오키드','stay'],['코사 호텔 콘깬','stay']],
+ udn:[['모닝 하우스','food'],['우드 하우스 칩숍','food'],['굿 데이즈 카페','food'],['DNA 펍 우돈','night'],['에까마이 우돈타니 (Ekkamai)','night'],['더 울버린 (The Wolverine)','night'],['유 온천 & 스파 (YU Onsen)','spa'],['굿타임 스파 & 마사지','spa'],['치라 마사지 & 스파','spa'],['우돈타니 시티 박물관','sight'],['농프라짝 공원','sight'],['락므앙 사당 (시티 필라)','sight'],['호텔 모코 (MOCO)','stay'],['센타라 우돈','stay'],['더 빤나라이 호텔','stay']],
+ brm:[['슬란차 바 & 레스토랑','food'],['반차이남 레스토랑','food'],['런던 스테이크 부리람','food'],['스피드 1 뮤직홀','night'],['GP 바 & 레스토랑','night'],['릴리프 스파 & 마사지','spa'],['부리람 마사지','spa'],['릴리 헤어 스파 & 마사지','spa'],['파놈룽 역사공원','sight'],['모데나 바이 프레이저 부리람','stay'],['아마리 부리람 유나이티드','stay'],['크레스코 호텔 부리람','stay']]
+};
+
+/* BASE 헬퍼: [이름, 카테고리] 배열 */
+function baseNames(rid){ return (BASE[rid]||[]).map(x=>x[0]); }
+function baseCat(rid,name){ const f=(BASE[rid]||[]).find(x=>x[0]===name); return f?f[1]:'food'; }
+
+/* 숨김 처리 */
+const HIDEKEY='thaimap_hidden';
+function loadHidden(){ return HIDDEN||[]; }
+function saveHidden(a){ HIDDEN=a; pushSetting('map_hidden',a); }
+function isHidden(rid,name){ return loadHidden().includes(rid+'|'+name); }
+function toggleHide(rid,name){
+  const k=rid+'|'+name, a=loadHidden(), i=a.indexOf(k);
+  if(i>=0){ a.splice(i,1); toast('사이트에 다시 표시됩니다'); }
+  else { a.push(k); toast('사이트에서 숨겼습니다'); }
+  saveHidden(a); renderTabs(); renderList();
+}
+
+/* ===== 예약 연결 ===== */
+const BK_PH={line:'https://line.me/ti/p/~아이디',kakao:'https://open.kakao.com/o/xxxxx',
+  whatsapp:'https://wa.me/66812345678',tel:'+66 81 234 5678',url:'https://example.com'};
+const BK_ICON={line:'💬',kakao:'💛',whatsapp:'📱',tel:'📞',url:'🔗'};
+
+function loadBk(){ return BOOKINGS||{}; }
+function saveBk(d){ BOOKINGS=d; pushSetting('map_bookings',d); }
+function loadContact(){ return (_cache.tl_support||{}).defaultContact||null; }
+
+function normLink(type,v){
+  v=(v||'').trim(); if(!v) return '';
+  if(type==='tel') return v.startsWith('tel:')?v:'tel:'+v.replace(/[^\d+]/g,'');
+  if(type==='whatsapp'&&!/^https?:/.test(v)) return 'https://wa.me/'+v.replace(/[^\d]/g,'');
+  if(!/^https?:/.test(v)) return 'https://'+v;
+  return v;
+}
+
+function openDefaultContact(){
+  const c=loadContact()||{};
+  const type=prompt('연결 방식을 입력하세요 (line / kakao / whatsapp / tel / url)',c.type||'line');
+  if(type===null) return;
+  const link=prompt('연결 링크 또는 번호를 입력하세요',c.link||'');
+  if(link===null) return;
+  const label=prompt('버튼 문구',c.label||'예약 문의')||'예약 문의';
+  const img=prompt('QR 이미지 URL (없으면 비워두세요)',c.img||'')||'';
+  (function(v){const s=_cache.tl_support||{};s.defaultContact=v;cSS('tl_support',s);svSupport(s);})({type:type.trim(),link:link.trim(),label,img});
+  toast('기본 연락처가 저장되었습니다');
+}
+function applyDefaultContact(){
+  const c=loadContact();
+  if(!c){ alert('먼저 "기본 연락처 설정"에서 연락처를 저장해주세요.'); return; }
+  document.getElementById('fBkType').value=c.type||'line';
+  document.getElementById('fBkLink').value=c.link||'';
+  document.getElementById('fBkLabel').value=c.label||'예약 문의';
+  document.getElementById('fBkImg').value=c.img||'';
+  previewQR(); toast('기본 연락처를 불러왔습니다');
+}
+function toggleBk(){
+  const on=document.getElementById('fBkOn').checked;
+  document.getElementById('bkFields').style.display=on?'block':'none';
+  if(on&&!document.getElementById('fBkLink').value){ const c=loadContact(); if(c) applyDefaultContact(); }
+}
+function updateBkPlaceholder(){ document.getElementById('fBkLink').placeholder=BK_PH[document.getElementById('fBkType').value]; }
+function updateBkPlaceholder2(){ document.getElementById('bLink').placeholder=BK_PH[document.getElementById('bType').value]; }
+
+function readQR(inp){
+  const f=inp.files[0]; if(!f) return;
+  if(f.size>900000){ alert('이미지가 너무 큽니다. 900KB 이하 파일을 사용하거나 URL을 입력해주세요.'); inp.value=''; return; }
+  const r=new FileReader(); r.onload=e=>{document.getElementById('fBkImg').value=e.target.result; previewQR();}; r.readAsDataURL(f);
+}
+function readQR2(inp){
+  const f=inp.files[0]; if(!f) return;
+  if(f.size>900000){ alert('이미지가 너무 큽니다. 900KB 이하로 줄여주세요.'); inp.value=''; return; }
+  const r=new FileReader(); r.onload=e=>{document.getElementById('bImg').value=e.target.result; previewQR2();}; r.readAsDataURL(f);
+}
+function previewQR(){
+  const v=document.getElementById('fBkImg').value.trim(), b=document.getElementById('qrPrev');
+  b.innerHTML=v?'<img src="'+v+'" style="max-width:100%;max-height:150px;border-radius:8px">':'미리보기';
+}
+function previewQR2(){
+  const v=document.getElementById('bImg').value.trim(), b=document.getElementById('qrPrev2');
+  b.innerHTML=v?'<img src="'+v+'" style="max-width:100%;max-height:150px;border-radius:8px">':'미리보기';
+}
+
+/* 모드 전환 */
+function setMode(m){
+  const isNew=m==='new';
+  document.getElementById('newPanel').style.display=isNew?'block':'none';
+  document.getElementById('bkPanel').style.display=isNew?'none':'block';
+  document.getElementById('modeNew').classList.toggle('on',isNew);
+  document.getElementById('modeBk').classList.toggle('on',!isNew);
+  if(isNew) setTimeout(()=>pickmap.invalidateSize(),150);
+  else { fillBaseList(); renderBkList(); }
+}
+
+function fillBaseList(){
+  const rid=document.getElementById('bRegion').value;
+  const admins=load().filter(p=>p.region===rid).map(p=>p.n);
+  const names=baseNames(rid).concat(admins);
+  const sel=document.getElementById('bPlace');
+  sel.innerHTML=names.map(n=>'<option value="'+n.replace(/"/g,'&quot;')+'">'+n+'</option>').join('');
+  loadBaseBk();
+}
+function loadBaseBk(){
+  const k=document.getElementById('bRegion').value+'|'+document.getElementById('bPlace').value;
+  const b=loadBk()[k];
+  const c=loadContact()||{};
+  document.getElementById('bType').value=b?b.type:(c.type||'line');
+  document.getElementById('bLink').value=b?b.rawLink||b.link:(c.link||'');
+  document.getElementById('bLabel').value=b?b.label:(c.label||'예약 문의');
+  document.getElementById('bImg').value=b?(b.img||''):(c.img||'');
+  updateBkPlaceholder2(); previewQR2();
+}
+function saveBaseBk(){
+  const raw=document.getElementById('bLink').value.trim();
+  if(!raw){ alert('연결 링크를 입력해주세요.'); return; }
+  const type=document.getElementById('bType').value;
+  const k=document.getElementById('bRegion').value+'|'+document.getElementById('bPlace').value;
+  const d=loadBk();
+  d[k]={type,rawLink:raw,link:normLink(type,raw),
+    label:document.getElementById('bLabel').value.trim()||'예약 문의',
+    img:document.getElementById('bImg').value.trim()};
+  saveBk(d); renderBkList(); toast('예약 연결이 저장되었습니다');
+}
+function removeBaseBk(){
+  const k=document.getElementById('bRegion').value+'|'+document.getElementById('bPlace').value;
+  const d=loadBk(); if(!d[k]){ alert('이 장소에는 예약 연결이 없습니다.'); return; }
+  delete d[k]; saveBk(d); loadBaseBk(); renderBkList(); toast('연결을 해제했습니다');
+}
+function applyAllRegion(){
+  const raw=document.getElementById('bLink').value.trim();
+  if(!raw){ alert('연결 링크를 먼저 입력해주세요.'); return; }
+  const rid=document.getElementById('bRegion').value;
+  const rg=REGIONS.find(r=>r.id===rid);
+  const admins=load().filter(p=>p.region===rid).map(p=>p.n);
+  const names=baseNames(rid).concat(admins);
+  if(!confirm(rg.name+' 지역의 '+names.length+'곳 전체에 같은 예약 연결을 적용할까요?')) return;
+  const type=document.getElementById('bType').value;
+  const obj={type,rawLink:raw,link:normLink(type,raw),
+    label:document.getElementById('bLabel').value.trim()||'예약 문의',
+    img:document.getElementById('bImg').value.trim()};
+  const d=loadBk(); names.forEach(n=>{ d[rid+'|'+n]={...obj}; });
+  saveBk(d); renderBkList(); toast(names.length+'곳에 적용되었습니다');
+}
+function renderBkList(){
+  const d=loadBk(), keys=Object.keys(d);
+  const el=document.getElementById('bkList');
+  if(!keys.length){ el.innerHTML='<div class="empty" style="padding:20px">예약 연결된 장소가 없습니다.</div>'; return; }
+  el.innerHTML=keys.map(k=>{
+    const [rid,name]=k.split('|'); const b=d[k]; const rg=REGIONS.find(r=>r.id===rid);
+    return '<div class="item" style="border-left-color:var(--gold)">'+
+      '<div class="item-top"><div class="item-name">'+BK_ICON[b.type]+' '+name+'</div>'+
+      '<span class="tagcat" style="background:var(--gold)">'+b.label+'</span></div>'+
+      '<div class="item-meta">'+(rg?rg.name:'')+' · '+b.type.toUpperCase()+(b.img?' · QR 이미지 있음':'')+'</div>'+
+      '<div class="item-tip" style="word-break:break-all;font-size:11.5px">'+b.link+'</div>'+
+      '<div class="item-btns"><button class="btn btn-red btn-sm" onclick="delBk(\''+k.replace(/'/g,"\\'")+'\')">연결 해제</button></div></div>';
+  }).join('');
+}
+function delBk(k){ const d=loadBk(); delete d[k]; saveBk(d); renderBkList(); loadBaseBk(); toast('해제되었습니다'); }
+
+/* ===== 커뮤니티 관리 ===== */
+const CKEYS={meet:'tl_meet',news:'tl_news',food:'tl_food',partner:'tl_partner',gallery:'tl_gallery'};
+const CLB={meet:'정모·번개',news:'태국뉴스',food:'맛집추천',partner:'제휴업체',gallery:'갤러리'};
+
+
+function esc2(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function ago(ts){ if(!ts) return '-'; const d=Date.now()-ts;
+  if(d<60000) return '방금'; if(d<3600000) return Math.floor(d/60000)+'분 전';
+  if(d<86400000) return Math.floor(d/3600000)+'시간 전';
+  return new Date(ts).toLocaleDateString('ko-KR'); }
+const LEVELS={1:['🌱','새싹'],2:['✈️','여행자'],3:['⭐','단골'],4:['💎','VIP'],5:['🏆','명예회원']};
+function membersA(){ return cS('tl_members',{}); }
+function setLevel(n,lv){
+  const m=membersA(); if(!m[n]) return;
+  m[n].level=parseInt(lv)||1; saveMembersA(m);
+  toast(n+' 님 레벨: '+LEVELS[m[n].level][0]+' Lv'+m[n].level+' '+LEVELS[m[n].level][1]);
+}
+function saveMembersA(m){ cSS('tl_members',m); }
+
+let curSection='map', curCommTab='stats';
+function setSection(s){
+  curSection=s;
+  document.getElementById('mapWrap').style.display=s==='map'?'':'none';
+  document.getElementById('commWrap').style.display=s==='comm'?'':'none';
+  document.getElementById('osmWrap').style.display=s==='osm'?'':'none';
+  document.getElementById('secMapBtn').className='btn btn-sm '+(s==='map'?'btn-gold':'btn-line');
+  document.getElementById('secCommBtn').className='btn btn-sm '+(s==='comm'?'btn-gold':'btn-line');
+  document.getElementById('secOsmBtn').className='btn btn-sm '+(s==='osm'?'btn-gold':'btn-line');
+  if(s==='comm') commTab(curCommTab);
+  else if(s==='osm'){ if(!OSMI._inited){ OSMI.init(); OSMI._inited=true; } }
+  else setTimeout(()=>pickmap&&pickmap.invalidateSize(),150);
+}
+async function commTab(t){
+  curCommTab=t;
+  ['stats','members','content','chat','coupon','booking','dm','rooms','support'].forEach(x=>document.getElementById('ct-'+x).classList.toggle('on',x===t));
+  await ({stats:renderStats,members:renderMembers,content:renderContent,chat:renderChatAdmin,coupon:renderCouponAdmin,booking:renderBookingAdmin,dm:renderDMAdmin,rooms:renderRoomsAdmin,support:renderSupportAdmin})[t]();
+}
+
+/* --- 통계 --- */
+function renderStats(){
+  const m=membersA(), names=Object.keys(m);
+  const today=new Date(); today.setHours(0,0,0,0); const t0=today.getTime();
+  const activeToday=names.filter(n=>m[n].lastSeen>=t0).length;
+  const blocked=names.filter(n=>m[n].blocked).length;
+  const chat=cS('tl_chat',[]);
+  const chatToday=chat.filter(c=>c.ts>=t0).length;
+  const counts={}; let totalPosts=0;
+  for(const k in CKEYS){ counts[k]=cS(CKEYS[k],[]).length; totalPosts+=counts[k]; }
+  const meets=cS('tl_meet',[]);
+  const joins=meets.reduce((s,x)=>s+(x.joiners||[]).length,0);
+  const reg={};
+  names.forEach(n=>{ for(const r in (m[n].regions||{})) reg[r]=(reg[r]||0)+m[n].regions[r]; });
+  const regMax=Math.max(1,...Object.values(reg));
+  const regRows=Object.entries(reg).sort((a,b)=>b[1]-a[1]).map(([r,c])=>
+    '<div class="clkrow" onclick="statDetail(\'region\',\''+esc2(r)+'\')" style="margin-top:9px;cursor:pointer">'+
+    '<div style="display:flex;justify-content:space-between;font-size:12px"><span>'+esc2(r)+' →</span><b>'+c+'</b></div>'+
+    '<div class="bar"><i style="width:'+(c/regMax*100)+'%"></i></div></div>').join('')||'<div class="empty" style="padding:14px">지역 활동 데이터가 아직 없습니다</div>';
+
+  const card=(v,label,kind,key)=>'<div class="statcard" style="cursor:pointer" onclick="statDetail(\''+kind+'\',\''+(key||'')+'\')"><b>'+v+'</b><span>'+label+' →</span></div>';
+
+  document.getElementById('commBody').innerHTML=
+  '<h3 style="margin-bottom:6px">📊 커뮤니티 통계</h3>'+
+  '<p class="hint" style="margin-bottom:10px">카드나 항목을 클릭하면 아래에 상세 정보가 표시됩니다.</p>'+
+  '<div class="statgrid">'+
+  card(Object.keys(cS('tl_users',{})).length,'가입 회원','members','')+
+  card(activeToday,'오늘 접속','today','')+
+  card(blocked,'차단 회원','blocked','')+
+  card(totalPosts,'전체 게시글','allposts','')+
+  card(chat.length,'채팅 메시지','chat','')+
+  card(chatToday,'오늘 채팅','chattoday','')+
+  card(joins,'모임 참여 연인원','joins','')+
+  '</div>'+
+  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">'+
+  '<div><h3 style="font-size:14px;margin-bottom:4px">게시판별 글 수</h3>'+
+    Object.keys(CKEYS).map(k=>'<div class="clkrow" onclick="statDetail(\'board\',\''+k+'\')" style="display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer"><span>'+CLB[k]+' →</span><b style="color:var(--gold)">'+counts[k]+'</b></div>').join('')+'</div>'+
+  '<div><h3 style="font-size:14px;margin-bottom:4px">지역별 활동 (글 작성 기준)</h3>'+regRows+'</div>'+
+  '<div><h3 style="font-size:14px;margin-bottom:4px">레벨 분포</h3>'+
+  [1,2,3,4,5].map(l=>{
+    const c=names.filter(n=>(m[n].level||1)===l).length;
+    return '<div class="clkrow" onclick="statDetail(\'level\',\''+l+'\')" style="display:flex;justify-content:space-between;padding:8px 4px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer">'+
+    '<span>'+LEVELS[l][0]+' Lv'+l+' '+LEVELS[l][1]+' →</span><b style="color:var(--gold)">'+c+'명</b></div>';
+  }).join('')+'</div>'+
+  '</div>'+
+  '<div id="statDetail" style="margin-top:16px"></div>'+
+  '<p class="hint" style="margin-top:14px">※ 위치정보는 회원이 글 작성 시 선택한 지역 기준입니다. 실제 GPS 위치는 개인정보 보호를 위해 수집하지 않습니다.</p>';
+}
+
+function statDetail(kind,key){
+  const m=membersA(), names=Object.keys(m);
+  const today=new Date(); today.setHours(0,0,0,0); const t0=today.getTime();
+  const box=s=>'<div style="background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:14px">'+s+'</div>';
+  const memRow=n=>{
+    const u=m[n]||{}; const acct=cS('tl_users',{})[n]||{}; const l=u.level||1;
+    return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line);font-size:12.5px">'+
+    '<b>'+esc2(n)+'</b><span>'+LEVELS[l][0]+' Lv'+l+'</span>'+
+    '<span style="color:var(--sub)">'+esc2(acct.name||'-')+'</span>'+
+    (u.blocked?'<span class="pill no">차단</span>':'')+
+    '<span style="color:var(--sub);margin-left:auto">최근 '+ago(u.lastSeen)+' · 글 '+(u.posts||0)+' · 채팅 '+(u.chats||0)+'</span></div>';
+  };
+  const postRow=p=>'<div style="display:flex;gap:10px;align-items:baseline;padding:8px 2px;border-bottom:1px solid var(--line);font-size:12.5px">'+
+    '<b style="flex:1">'+esc2(p.title||p.name||p.cap||'(제목 없음)')+'</b>'+
+    '<span style="color:var(--sub)">'+esc2(p.author||'')+'</span><span style="color:var(--sub)">'+ago(p.ts)+'</span></div>';
+  let title='', body='', empty='데이터가 없습니다.';
+
+  if(kind==='board'){
+    const list=cS(CKEYS[key],[]).slice(0,20);
+    title=CLB[key]+' — 최근 글 '+list.length+'건';
+    body=list.map(postRow).join('');
+    body+='<div style="margin-top:10px"><button class="btn btn-line btn-sm" onclick="contentBoard=\''+key+'\';commTab(\'content\')">게시글 관리에서 열기 →</button></div>';
+  }
+  else if(kind==='level'){
+    const l=parseInt(key); const list=names.filter(n=>(m[n].level||1)===l);
+    title=LEVELS[l][0]+' Lv'+l+' '+LEVELS[l][1]+' — '+list.length+'명';
+    body=list.map(memRow).join('');
+  }
+  else if(kind==='region'){
+    const posts=[...cS('tl_meet',[]),...cS('tl_food',[])].filter(p=>p.region===key).sort((a,b)=>b.ts-a.ts).slice(0,20);
+    const actives=names.filter(n=>(m[n].regions||{})[key]);
+    title='📍 '+key+' — 활동 회원 '+actives.length+'명 · 관련 글 '+posts.length+'건';
+    body='<b style="font-size:12px;color:var(--sub)">활동 회원</b>'+actives.map(memRow).join('')+
+         '<b style="font-size:12px;color:var(--sub);display:block;margin-top:12px">관련 게시글</b>'+posts.map(postRow).join('');
+  }
+  else if(kind==='members'){ title='👥 가입 회원 전체'; body=names.map(memRow).join(''); }
+  else if(kind==='today'){
+    const list=names.filter(n=>m[n].lastSeen>=t0);
+    title='오늘 접속한 회원 — '+list.length+'명'; body=list.map(memRow).join('');
+  }
+  else if(kind==='blocked'){
+    const list=names.filter(n=>m[n].blocked);
+    title='차단 회원 — '+list.length+'명'; body=list.map(memRow).join('');
+    body+='<div style="margin-top:10px"><button class="btn btn-line btn-sm" onclick="commTab(\'members\')">회원 관리에서 열기 →</button></div>';
+  }
+  else if(kind==='allposts'){
+    title='전체 게시글 요약';
+    body=Object.keys(CKEYS).map(k=>{
+      const l=cS(CKEYS[k],[]);
+      return '<div class="clkrow" onclick="statDetail(\'board\',\''+k+'\')" style="display:flex;justify-content:space-between;padding:8px 2px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer"><span>'+CLB[k]+' →</span><b>'+l.length+'건'+(l[0]?' · 최근: '+esc2((l[0].title||l[0].name||l[0].cap||'').slice(0,20)):'')+'</b></div>';
+    }).join('');
+  }
+  else if(kind==='chat'||kind==='chattoday'){
+    let list=cS('tl_chat',[]).slice().reverse();
+    if(kind==='chattoday') list=list.filter(c=>c.ts>=t0);
+    title=(kind==='chattoday'?'오늘의 채팅':'최근 채팅')+' — '+list.length+'건';
+    body=list.slice(0,20).map(c=>'<div style="padding:7px 2px;border-bottom:1px solid var(--line);font-size:12.5px">'+
+      (c.notice?'📢 ':'')+'<b>'+esc2(c.n)+'</b> '+esc2(c.t.slice(0,60))+' <span style="color:var(--sub)">· '+ago(c.ts)+'</span></div>').join('');
+    body+='<div style="margin-top:10px"><button class="btn btn-line btn-sm" onclick="commTab(\'chat\')">채팅 관리에서 열기 →</button></div>';
+  }
+  else if(kind==='joins'){
+    const meets=cS('tl_meet',[]).slice().sort((a,b)=>(b.joiners||[]).length-(a.joiners||[]).length).slice(0,15);
+    title='모임별 참여 현황';
+    body=meets.map(x=>'<div style="display:flex;justify-content:space-between;padding:8px 2px;border-bottom:1px solid var(--line);font-size:12.5px">'+
+      '<span>'+(x.kind==='번개'?'⚡':'📅')+' '+esc2(x.title)+' <small style="color:var(--sub)">'+esc2(x.region)+' · '+x.date+'</small></span>'+
+      '<b style="color:var(--gold)">'+(x.joiners||[]).length+'명</b></div>').join('');
+  }
+  document.getElementById('statDetail').innerHTML=
+  box('<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'+
+  '<b style="font-size:14px;color:var(--gold)">'+title+'</b>'+
+  '<button class="btn btn-line btn-sm" onclick="document.getElementById(\'statDetail\').innerHTML=\'\'">닫기 ✕</button></div>'+
+  (body||'<div class="empty" style="padding:16px">'+empty+'</div>'));
+  document.getElementById('statDetail').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+/* --- 회원 관리 --- */
+async function dmToMember(nick){
+  const m=cS('tl_members',{})[nick];
+  let memberId=m&&m.id;
+  if(!memberId){
+    // 캐시에 id 없으면 서버에서 조회
+    try{ const list=await TL.memberList(); const f=list.find(x=>x.nick===nick); memberId=f&&f.id; }catch(e){}
+  }
+  if(!memberId){ alert('회원 정보를 찾을 수 없습니다.'); return; }
+  const txt=prompt(nick+' 님에게 보낼 쪽지 내용:');
+  if(!txt||!txt.trim()) return;
+  try{
+    await TL.sendDMToMember(memberId, nick, txt.trim());
+    toast(nick+' 님에게 쪽지를 보냈습니다 ✉️');
+    // 쪽지 탭으로 이동해 대화 열기
+    _dmActive=memberId;
+    commTab('dm');
+  }catch(e){ alert('전송 실패: '+e.message); }
+}
+
+function renderMembers(){
+  const m=membersA();
+  const names=Object.keys(m).sort((a,b)=>(m[b].lastSeen||0)-(m[a].lastSeen||0));
+  document.getElementById('commBody').innerHTML=
+  '<h3 style="margin-bottom:4px">👥 회원 관리</h3>'+
+  '<p class="hint">차단 시 글쓰기·채팅이 막히고 기존 글이 숨겨집니다. 탈퇴는 회원 기록을 삭제합니다.</p>'+
+  (names.length?'<div class="tblwrap"><table class="mtable"><thead><tr>'+
+  '<th>닉네임</th><th>레벨</th><th>실명</th><th>핸드폰</th><th>상태</th><th>가입</th><th>최근 접속</th><th>접속</th><th>게시글</th><th>채팅</th><th>활동 지역</th><th>관리</th></tr></thead><tbody>'+
+  names.map(n=>{
+    const u=m[n];
+    const acct=cS('tl_users',{})[n]||{};
+    const regs=Object.entries(u.regions||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', ')||'-';
+    const lv=u.level||1;
+    return '<tr><td><b>'+esc2(n)+'</b></td>'+
+    '<td><select onchange="setLevel(\''+esc2(n).replace(/'/g,"\\'")+'\',this.value)" '+
+    'style="background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:5px 6px;font-size:11.5px;font-family:inherit">'+
+    [1,2,3,4,5].map(l=>'<option value="'+l+'"'+(l===lv?' selected':'')+'>'+LEVELS[l][0]+' Lv'+l+' '+LEVELS[l][1]+'</option>').join('')+
+    '</select></td>'+
+    '<td>'+esc2(acct.name||'-')+'</td>'+
+    '<td style="white-space:nowrap">'+esc2(acct.phone||'-')+'</td>'+
+    
+    '<td>'+(u.blocked?'<span class="pill no">차단</span>':'<span class="pill ok">정상</span>')+'</td>'+
+    '<td>'+new Date(u.joined).toLocaleDateString('ko-KR')+'</td>'+
+    '<td>'+ago(u.lastSeen)+'</td>'+
+    '<td>'+(u.logins||0)+'회</td><td>'+(u.posts||0)+'</td><td>'+(u.chats||0)+'</td>'+
+    '<td style="font-size:11.5px;color:var(--sub)">'+esc2(regs)+'</td>'+
+    '<td style="white-space:nowrap">'+
+      '<button class="btn btn-gold btn-sm" onclick="dmToMember(\''+esc2(n).replace(/'/g,"\\'")+'\')">✉️ 쪽지</button> '+
+      '<button class="btn btn-sm '+(u.blocked?'btn-green':'btn-red')+'" onclick="toggleBlock(\''+esc2(n).replace(/'/g,"\\'")+'\')">'+(u.blocked?'차단 해제':'차단')+'</button> '+
+      '<button class="btn btn-red btn-sm" onclick="kickMember(\''+esc2(n).replace(/'/g,"\\'")+'\')">탈퇴</button>'+
+    '</td></tr>';
+  }).join('')+'</tbody></table></div>'
+  :'<div class="empty">아직 회원이 없습니다.<br>커뮤니티에서 닉네임을 만들면 자동으로 등록됩니다.</div>');
+}
+function toggleBlock(n){
+  const m=membersA(); if(!m[n]) return;
+  m[n].blocked=!m[n].blocked; saveMembersA(m);
+  toast(n+' 님을 '+(m[n].blocked?'차단했습니다':'차단 해제했습니다'));
+  renderMembers();
+}
+async function kickMember(n){
+  if(!confirm(n+' 님을 탈퇴 처리할까요?')) return;
+  const wipe=confirm('작성한 게시글·채팅도 함께 삭제할까요?\\n(취소 시 글은 남기고 회원 기록만 삭제)');
+  const m=membersA(); delete m[n]; saveMembersA(m);
+  const uu=cS('tl_users',{}); delete uu[n]; cSS('tl_users',uu);
+  if(wipe){
+    for(const k in CKEYS) cSS(CKEYS[k], cS(CKEYS[k],[]).filter(p=>p.author!==n));
+    try{ await TL.chatDeleteByNick(n); }catch(e){} _cache.tl_chat=cS('tl_chat',[]).filter(c=>c.n!==n);
+    // 모임 참여 명단에서도 제거
+    const meets=cS('tl_meet',[]); meets.forEach(x=>{ if(x.joiners) x.joiners=x.joiners.filter(j=>j!==n); }); cSS('tl_meet',meets);
+  }
+  toast(n+' 님을 탈퇴 처리했습니다'); renderMembers();
+}
+
+/* --- 게시글 관리 --- */
+let contentBoard='meet';
+let editingTs=null, _editImg; // _editImg: undefined=변경없음, ''=제거, dataURL=교체
+const CREGIONS_A=['방콕','파타야','치앙마이','치앙라이','빠이','콘깬','우돈타니','부리람','기타'];
+const PCATS_A=[['club','🎧 클럽'],['lounge','🍸 라운지'],['bnb','🏠 에어비앤비·숙소'],['rest','🍽 식당'],['bar','🍺 술집'],['night','🌙 나이트라이프'],['spa','💆 마사지·스파'],['etc','✨ 기타']];
+const GCATS_A=[['night','🌙 나이트라이프'],['sight','🛕 관광지'],['spot','📸 명소'],['food','🍜 맛집'],['coffee','☕ 커피'],['spa','💆 마사지·스파'],['etc','✨ 기타']];
+
+async function renderContent(){
+  const list=cS(CKEYS[contentBoard],[]);
+  const foodForm=contentBoard!=='food'?'':
+  '<div style="background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:14px;margin-bottom:14px">'+
+  '<b style="font-size:13.5px;color:var(--gold)">🍜 맛집 추천 등록 (관리자)</b>'+
+  '<div class="row2"><div><label>지역</label><select id="afRegion">'+CREGIONS_A.map(r=>'<option>'+r+'</option>').join('')+'</select></div>'+
+  '<div><label>가격대</label><input id="afPrice" placeholder="예: 1인 300밧"></div></div>'+
+  '<label>가게 이름 *</label><input id="afTitle" placeholder="예: 쏨분 시푸드 (본점)">'+
+  '<label>추천 이유</label><textarea id="afBody" style="min-height:70px" placeholder="추천 메뉴, 꿀팁, 웨이팅 정보 등"></textarea>'+
+  '<label>구글맵 링크</label><input id="afLink" placeholder="https://maps.google.com/…">'+
+  '<div style="margin-top:12px"><button class="btn btn-gold btn-sm" onclick="saveAdminFood()">🍜 맛집 게시</button></div></div>';
+
+  const galleryForm=contentBoard!=='gallery'?'':
+  '<div style="background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:14px;margin-bottom:14px">'+
+  '<b style="font-size:13.5px;color:var(--gold)">📷 갤러리 사진 올리기 (관리자)</b>'+
+  '<div class="row2"><div><label>지역</label><select id="agRegion">'+CREGIONS_A.map(r=>'<option>'+r+'</option>').join('')+'</select></div>'+
+  '<div><label>카테고리</label><select id="agCat">'+GCATS_A.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></div></div>'+
+  '<div><label>사진 * (자동 압축)</label><input type="file" accept="image/*" id="agFile" style="padding:8px;font-size:12px"></div>'+
+  '<label>사진 설명</label><input id="agCap" maxlength="60" placeholder="예: 왓아룬 야경 🌙">'+
+  '<div style="margin-top:12px"><button class="btn btn-gold btn-sm" onclick="saveAdminGallery()">📷 사진 게시</button></div></div>';
+
+  const partnerForm=contentBoard!=='partner'?'':
+  '<div style="background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:14px;margin-bottom:14px">'+
+  '<b style="font-size:13.5px;color:var(--gold)">⭐ 제휴업체 등록 (관리자 전용)</b>'+
+  '<div class="row2"><div><label>카테고리</label><select id="apCat">'+PCATS_A.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></div>'+
+  '<div><label>지역</label><select id="apRegion">'+CREGIONS_A.map(r=>'<option>'+r+'</option>').join('')+'</select></div></div>'+
+  '<label>업체명 *</label><input id="apTitle" placeholder="예: 방콕 스카이바">'+
+  '<label>회원 혜택</label><input id="apBenefit" placeholder="예: 입장료 20% 할인">'+
+  '<label>소개</label><textarea id="apDesc" style="min-height:60px" placeholder="업체 소개, 위치, 영업시간 등"></textarea>'+
+  '<label>예약·문의 링크 (지도/LINE/tel 등)</label><input id="apLink" placeholder="https://… 또는 tel:+66…">'+
+  '<label>대표 이미지 (선택, 자동 압축)</label><input type="file" accept="image/*" id="apFile" style="padding:8px;font-size:12px">'+
+  '<label style="margin-top:10px"><input type="checkbox" id="apSoon" style="width:auto;margin-right:6px">🔜 곧 오픈 예정으로 표시</label>'+
+  '<div style="margin-top:6px;background:#2a2410;border:1px solid var(--gold);border-radius:8px;padding:10px 11px"><label style="color:var(--gold);font-weight:800;font-size:12.5px">📢 메인 배너 노출 (홍보)</label><select id="apFeatured" style="margin-top:6px"><option value="">노출 안 함</option><option value="featured-left">◀ 왼쪽 배너에 노출</option><option value="featured-right">오른쪽 배너에 노출 ▶</option></select></div>'+
+  '<div style="margin-top:12px"><button class="btn btn-gold btn-sm" onclick="saveAdminPartner()">⭐ 제휴업체 게시</button></div></div>';
+
+  const newsForm=contentBoard!=='news'?'':
+  '<div style="background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:14px;margin-bottom:14px">'+
+  '<b style="font-size:13.5px;color:var(--gold)">📰 뉴스 등록 (관리자 전용)</b>'+
+  '<p class="hint" style="margin:6px 0 4px">긁어온 기사를 통째로 붙여넣으세요. 제목을 비워두면 <b>첫 줄이 자동으로 제목</b>이 되고, 줄바꿈·문단이 그대로 게시됩니다. 이미지는 본문 칸에 Ctrl+V로도 첨부됩니다.</p>'+
+  '<label>제목 (비워두면 첫 줄 자동)</label><input id="anTitle" placeholder="예: 방콕 BTS 요금 인상">'+
+  '<label>내용 — 기사 그대로 붙여넣기</label>'+
+  '<textarea id="anBody" style="width:100%;min-height:150px;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:10px 12px;font-size:13px;font-family:inherit;line-height:1.6;resize:vertical"></textarea>'+
+  '<div id="anImgPrev"></div>'+
+  '<label>이미지 (선택, 자동 압축)</label><input type="file" accept="image/*" id="anImg" style="padding:8px;font-size:12px">'+
+  '<label>원문 링크 (출처)</label><input id="anLink" placeholder="https://…">'+
+  '<div style="margin-top:12px"><button class="btn btn-gold btn-sm" onclick="saveAdminNews()">📰 뉴스 게시</button></div></div>';
+
+  document.getElementById('commBody').innerHTML=
+  '<h3 style="margin-bottom:10px">📝 게시글 관리</h3>'+
+  '<p class="hint" style="margin-bottom:10px">모든 게시판의 글을 수정·삭제할 수 있습니다. 수정에서 사진 교체/제거, 링크 변경이 가능합니다.</p>'+
+  '<div class="tabs" style="margin-bottom:12px">'+
+  Object.keys(CKEYS).map(k=>'<button class="tab'+(contentBoard===k?' on':'')+'" onclick="contentBoard=\''+k+'\';editingTs=null;renderContent()">'+CLB[k]+'<span class="n">'+cS(CKEYS[k],[]).length+'</span></button>').join('')+
+  '</div>'+newsForm+foodForm+galleryForm+partnerForm+
+  (list.length?list.map(p=>{
+    if(p.ts===editingTs) return editFormHtml(p);
+    const title=p.title||p.name||p.cap||'(제목 없음)';
+    const thumb=p.img?'<img src="'+p.img+'" style="width:74px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:0 0 auto">':'';
+    const linkTxt=p.link||p.map||'';
+    return '<div class="item"><div style="display:flex;gap:11px;align-items:flex-start">'+thumb+'<div style="flex:1;min-width:0">'+
+    '<div class="item-top"><div class="item-name">'+esc2(title)+'</div></div>'+
+    '<div class="item-meta">'+esc2(p.author||'')+' · '+ago(p.ts)+(p.region?' · '+esc2(p.region):'')+(p.kind&&p.kind.indexOf('featured')<0?' · '+esc2(p.kind):'')+(contentBoard==='partner'&&p.kind==='featured-left'?' · <b style="color:var(--gold)">📢 왼쪽배너</b>':'')+(contentBoard==='partner'&&p.kind==='featured-right'?' · <b style="color:var(--gold)">📢 오른쪽배너</b>':'')+(contentBoard==='partner'&&p.kind==='featured'?' · <b style="color:var(--gold)">📢 메인배너</b>':'')+(p.date?' · 🗓 '+esc2(p.date):'')+(contentBoard==='partner'&&p.soon?' · 🔜 오픈예정':'')+(contentBoard==='gallery'&&p.cat?' · 📷 '+({night:'나이트라이프',sight:'관광지',spot:'명소',food:'맛집',coffee:'커피',spa:'마사지·스파',etc:'기타'}[p.cat]||p.cat):'')+'</div>'+
+    (p.desc||p.body?'<div class="item-tip">'+esc2((p.desc||p.body).slice(0,120))+'</div>':'')+
+    (linkTxt?'<div style="font-size:11px;color:var(--sub);word-break:break-all;margin-top:5px">🔗 '+esc2(linkTxt.slice(0,70))+'</div>':'')+
+    '<div class="item-btns"><button class="btn btn-line btn-sm" onclick="startEdit('+p.ts+')">✏️ 수정</button>'+
+    (contentBoard==='partner'?
+      '<button class="btn btn-sm" style="'+(p.kind==='featured-left'?'background:var(--gold);color:#3a2408':'background:var(--panel);border:1px solid var(--gold);color:var(--gold)')+'" onclick="setFeatured('+p.ts+',\'featured-left\')">◀ 왼쪽</button>'+
+      '<button class="btn btn-sm" style="'+(p.kind==='featured-right'?'background:var(--gold);color:#3a2408':'background:var(--panel);border:1px solid var(--gold);color:var(--gold)')+'" onclick="setFeatured('+p.ts+',\'featured-right\')">오른쪽 ▶</button>'+
+      ((p.kind==='featured-left'||p.kind==='featured-right'||p.kind==='featured')?'<button class="btn btn-sm" style="background:var(--panel);border:1px solid var(--sub);color:var(--sub)" onclick="setFeatured('+p.ts+',\'\')">배너해제</button>':'')
+      :'')+
+    '<button class="btn btn-red btn-sm" onclick="delContent('+p.ts+')">삭제</button></div>'+
+    '</div></div></div>';
+  }).join(''):'<div class="empty">게시글이 없습니다.</div>');
+  attachNewsPaste();
+}
+
+function startEdit(ts){ editingTs=ts; _editImg=undefined; renderContent(); }
+function cancelEdit(){ editingTs=null; _editImg=undefined; renderContent(); }
+
+function editFormHtml(p){
+  const inp=(lb,id,val,type,ph)=>'<label>'+lb+'</label><input '+(type?'type="'+type+'" ':'')+'id="'+id+'" value="'+esc2(val||'')+'"'+(ph?' placeholder="'+ph+'"':'')+'>';
+  const ta=(lb,id,val,hMin)=>'<label>'+lb+'</label><textarea id="'+id+'" style="width:100%;min-height:'+(hMin||90)+'px;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:10px 12px;font-size:13px;font-family:inherit;line-height:1.6;resize:vertical">'+esc2(val||'')+'</textarea>';
+  const sel=(lb,id,opts,cur)=>'<label>'+lb+'</label><select id="'+id+'">'+opts.map(o=>'<option value="'+esc2(o[0])+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
+  const imgCtrl=cur=>'<label>이미지</label>'+
+    '<div id="ecPrev" style="margin-bottom:6px">'+(cur?'<img src="'+cur+'" style="max-width:200px;max-height:130px;border-radius:9px;border:1px solid var(--line)">':'<span style="color:var(--sub);font-size:12px">이미지 없음</span>')+'</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+    '<input type="file" accept="image/*" style="padding:7px;font-size:12px;flex:1;min-width:160px" onchange="readEditImg(this)">'+
+    '<button class="btn btn-red btn-sm" onclick="clearEditImg()">이미지 제거</button></div>';
+  let f='';
+  if(contentBoard==='meet'){
+    f='<div class="row2">'+
+      '<div>'+sel('유형','ecKind',[['정모','📅 정모'],['번개','⚡ 번개']],p.kind)+'</div>'+
+      '<div>'+sel('지역','ecRegion',CREGIONS_A.map(r=>[r,r]),p.region)+'</div></div>'+
+      inp('제목 *','ecTitle',p.title)+
+      '<div class="row2"><div>'+inp('날짜 *','ecDate',p.date,'date')+'</div><div>'+inp('시간','ecTime',p.time,'time')+'</div></div>'+
+      inp('장소','ecPlace',p.place)+ta('설명','ecDesc',p.desc);
+  } else if(contentBoard==='news'){
+    f=inp('제목 *','ecTitle',p.title)+ta('본문 (줄바꿈 그대로 게시)','ecBody',p.body,140)+
+      inp('원문 링크','ecLink',p.link,null,'https://…')+imgCtrl(p.img);
+  } else if(contentBoard==='food'){
+    f='<div class="row2"><div>'+sel('지역','ecRegion',CREGIONS_A.map(r=>[r,r]),p.region)+'</div>'+
+      '<div>'+inp('가격대','ecPrice',p.price)+'</div></div>'+
+      inp('가게 이름 *','ecTitle',p.title)+ta('추천 이유','ecBody',p.body)+
+      inp('구글맵 링크','ecLink',p.map,null,'https://maps.google.com/…');
+  } else if(contentBoard==='partner'){
+    f='<div class="row2"><div>'+sel('카테고리','ecCat',PCATS_A,p.cat)+'</div>'+
+      '<div>'+sel('지역','ecRegion',CREGIONS_A.map(r=>[r,r]),p.region)+'</div></div>'+
+      inp('업체명 *','ecTitle',p.name)+inp('회원 혜택','ecBenefit',p.benefit)+ta('소개','ecDesc',p.desc)+
+      inp('예약·문의 링크 (지도/LINE/tel 등)','ecLink',p.link,null,'https://… 또는 tel:+66…')+
+      imgCtrl(p.img)+
+      '<label style="margin-top:12px"><input type="checkbox" id="ecSoon" style="width:auto;margin-right:6px"'+(p.soon?' checked':'')+'>🔜 곧 오픈 예정으로 표시</label>';
+  } else if(contentBoard==='gallery'){
+    f=inp('사진 설명','ecTitle',p.cap)+sel('카테고리','ecCat',GCATS_A,p.cat||'etc')+imgCtrl(p.img);
+  }
+  return '<div class="item" style="border-left-color:var(--gold);background:var(--panel2)">'+
+  '<b style="color:var(--gold);font-size:13.5px">✏️ 게시글 수정 — '+CLB[contentBoard]+'</b>'+f+
+  '<div class="item-btns" style="margin-top:13px">'+
+  '<button class="btn btn-gold btn-sm" onclick="saveEditContent()">저장</button>'+
+  '<button class="btn btn-line btn-sm" onclick="cancelEdit()">취소</button></div></div>';
+}
+
+function readEditImg(inp){
+  const file=inp.files[0]; if(!file) return;
+  compressImageA(file,d=>{
+    _editImg=d;
+    document.getElementById('ecPrev').innerHTML='<img src="'+d+'" style="max-width:200px;max-height:130px;border-radius:9px;border:1px solid var(--gold)">';
+    toast('이미지가 준비되었습니다 (저장 시 반영)');
+  });
+}
+function clearEditImg(){
+  _editImg='';
+  document.getElementById('ecPrev').innerHTML='<span style="color:var(--sub);font-size:12px">이미지 제거됨 (저장 시 반영)</span>';
+}
+function normL(v){ v=(v||'').trim(); if(v&&!/^(https?:|tel:)/.test(v)) v='https://'+v; return v; }
+function gv(id){ const el=document.getElementById(id); return el?el.value:''; }
+
+async function saveEditContent(){
+  const arr=cS(CKEYS[contentBoard],[]);
+  const p=arr.find(x=>x.ts===editingTs); if(!p){ cancelEdit(); return; }
+  if(p.id==null){ alert('이 게시글은 서버에 저장되지 않은 항목이라 수정할 수 없습니다.'); return; }
+  const patch={};
+  if(contentBoard==='meet'){
+    const t=gv('ecTitle').trim(), d=gv('ecDate');
+    if(!t||!d){ alert('제목과 날짜를 입력해주세요.'); return; }
+    patch.kind=gv('ecKind'); patch.region=gv('ecRegion'); patch.title=t; patch.date=d;
+    patch.time=gv('ecTime'); patch.place=gv('ecPlace').trim(); patch.body=gv('ecDesc').trim();
+  } else if(contentBoard==='news'){
+    const t=gv('ecTitle').trim(); if(!t){ alert('제목을 입력해주세요.'); return; }
+    patch.title=t; patch.body=gv('ecBody').replace(/\r\n/g,'\n'); patch.link=normL(gv('ecLink'));
+    if(_editImg!==undefined && _editImg!=='') patch.img=_editImg;
+  } else if(contentBoard==='food'){
+    const t=gv('ecTitle').trim(); if(!t){ alert('가게 이름을 입력해주세요.'); return; }
+    patch.title=t; patch.region=gv('ecRegion'); patch.price=gv('ecPrice').trim();
+    patch.body=gv('ecBody').trim(); patch.map=normL(gv('ecLink'));
+  } else if(contentBoard==='partner'){
+    const t=gv('ecTitle').trim(); if(!t){ alert('업체명을 입력해주세요.'); return; }
+    patch.title=t; patch.cat=gv('ecCat'); patch.region=gv('ecRegion');
+    patch.benefit=gv('ecBenefit').trim(); patch.body=gv('ecDesc').trim(); patch.link=normL(gv('ecLink'));
+    patch.soon=document.getElementById('ecSoon').checked;
+    if(_editImg!==undefined && _editImg!=='') patch.img=_editImg;
+  } else if(contentBoard==='gallery'){
+    patch.title=gv('ecTitle').trim(); patch.cat=gv('ecCat');
+    if(_editImg!==undefined && _editImg!=='') patch.img=_editImg;
+  }
+  try{
+    await TL.postUpdate(p.id, patch);
+    editingTs=null; _editImg=undefined;
+    toast('수정되었습니다 ✏️');
+    await reloadBoard(contentBoard); renderContent();
+  }catch(e){ alert('수정 실패: '+e.message); }
+}
+
+let _anPasteImg='';
+function compressImageA(file,cb){
+  const img=new Image(), rd=new FileReader();
+  rd.onload=e=>{ img.onload=()=>{
+    const max=900, sc=Math.min(1,max/Math.max(img.width,img.height));
+    const cv=document.createElement('canvas');
+    cv.width=Math.round(img.width*sc); cv.height=Math.round(img.height*sc);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    cb(cv.toDataURL('image/jpeg',.78));
+  }; img.src=e.target.result; };
+  rd.readAsDataURL(file);
+}
+function attachNewsPaste(){
+  const ta=document.getElementById('anBody'); if(!ta) return;
+  _anPasteImg='';
+  ta.addEventListener('paste',e=>{
+    const items=(e.clipboardData&&e.clipboardData.items)||[];
+    for(const it of items){
+      if(it.type&&it.type.startsWith('image/')){
+        const f=it.getAsFile();
+        if(f) compressImageA(f,d=>{
+          _anPasteImg=d;
+          document.getElementById('anImgPrev').innerHTML='<div style="margin-top:10px"><img src="'+d+'" style="max-width:100%;max-height:170px;border-radius:10px;border:1px solid var(--line)"> <button class="btn btn-red btn-sm" onclick="_anPasteImg=\'\';document.getElementById(\'anImgPrev\').innerHTML=\'\'" style="vertical-align:top;margin-left:6px">✕</button></div>';
+          toast('이미지가 첨부되었습니다 📎');
+        });
+      }
+    }
+  });
+}
+async function saveAdminFood(){
+  const t=document.getElementById('afTitle').value.trim();
+  if(!t){ alert('가게 이름을 입력해주세요.'); return; }
+  try{
+    await TL.postAdd('food',{title:t,region:document.getElementById('afRegion').value,
+      price:document.getElementById('afPrice').value.trim(),
+      body:document.getElementById('afBody').value.trim(),
+      map:normL(document.getElementById('afLink').value),_asAdmin:true});
+    toast('맛집이 게시되었습니다 🍜'); await reloadBoard('food'); renderContent();
+  }catch(e){ alert(e.message); }
+}
+async function saveAdminGallery(){
+  const f=document.getElementById('agFile').files[0];
+  if(!f){ alert('사진을 선택해주세요.'); return; }
+  toast('업로드 중…');
+  try{
+    const url=await TL.uploadImage(f,'gallery');
+    await TL.postAdd('gallery',{img:url,title:document.getElementById('agCap').value.trim(),
+      cat:document.getElementById('agCat').value,region:document.getElementById('agRegion').value,_asAdmin:true});
+    toast('사진이 게시되었습니다 📷'); await reloadBoard('gallery'); renderContent();
+  }catch(e){ alert(e.message); }
+}
+async function saveAdminNews(){
+  let title=document.getElementById('anTitle').value.trim();
+  let body=document.getElementById('anBody').value.trim();
+  if(!title&&body){
+    const lines=body.split(String.fromCharCode(10));
+    title=lines.shift().trim().slice(0,80);
+    body=lines.join(String.fromCharCode(10)).replace(/^\s+/,'');
+  }
+  if(!title){ alert('제목을 입력하거나 본문을 붙여넣어주세요.'); return; }
+  let link=document.getElementById('anLink').value.trim();
+  if(link&&!/^https?:/.test(link)) link='https://'+link;
+  const f=document.getElementById('anImg').files[0];
+  try{
+    let img=_anPasteImg||'';
+    if(f) img=await TL.uploadImage(f,'news');
+    await TL.postAdd('news',{title,body,link,img,_asAdmin:true});
+    _anPasteImg=''; toast('뉴스가 게시되었습니다 📰'); await reloadBoard('news'); renderContent();
+  }catch(e){ alert(e.message); }
+}
+async function delContent(ts){
+  if(!confirm('이 게시글을 삭제할까요?')) return;
+  const p=cS(CKEYS[contentBoard],[]).find(x=>x.ts===ts);
+  try{
+    if(p&&p.id!=null) await TL.postDelete(p.id);
+    toast('삭제되었습니다'); await reloadBoard(contentBoard); renderContent();
+  }catch(e){ alert(e.message); }
+}
+
+
+async function saveAdminPartner(){
+  const t=document.getElementById('apTitle').value.trim();
+  if(!t){ alert('업체명을 입력해주세요.'); return; }
+  let link=document.getElementById('apLink').value.trim();
+  if(link&&!/^(https?:|tel:)/.test(link)) link='https://'+link;
+  const f=document.getElementById('apFile').files[0];
+  try{
+    let img='';
+    if(f) img=await TL.uploadImage(f,'partner');
+    await TL.postAdd('partner',{title:t,cat:document.getElementById('apCat').value,
+      region:document.getElementById('apRegion').value,
+      benefit:document.getElementById('apBenefit').value.trim(),
+      body:document.getElementById('apDesc').value.trim(),link,img,
+      soon:document.getElementById('apSoon').checked,
+      kind:document.getElementById('apFeatured').value,_asAdmin:true});
+    toast('제휴업체가 등록되었습니다 ⭐'); await reloadBoard('partner'); renderContent();
+  }catch(e){ alert(e.message); }
+}
+/* 특정 게시판을 서버에서 다시 로드해 캐시 갱신 */
+async function reloadBoard(board){
+  try{
+    _cache['tl_'+board]=(await TL.posts(board)).map(p=>({id:p.id,ts:new Date(p.created_at).getTime(),
+      title:p.title,name:p.title,cap:p.title,body:p.body,desc:p.body,author:p.author,
+      region:p.region,cat:p.cat,kind:p.kind,date:p.date,time:p.time,place:p.place,
+      price:p.price,link:p.link,map:p.map,img:p.img,benefit:p.benefit,soon:p.soon,joiners:p.joiners||[]}));
+  }catch(e){ console.error(e); }
+}
+
+/* --- 쿠폰 · 알림 --- */
+function pushNotifA(target,icon,title,body){
+  const all=cS('tl_notifs',{});
+  (all[target]=all[target]||[]).push({ts:Date.now(),icon,title,body});
+  all[target]=all[target].slice(-50);
+  cSS('tl_notifs',all);
+}
+function genCode(){ document.getElementById('cpCode').value=randCode(); }
+async function renderCouponAdmin(){
+  const users=Object.keys(cS('tl_users',{}));
+  // 서버에서 최신 제휴업체 목록 로드 (name 또는 title 대응)
+  let partners=[];
+  try{
+    const rows=await TL.posts('partner');
+    partners=rows.map(p=>p.title||p.name).filter(Boolean);
+    _cache.tl_partner=rows.map(p=>({name:p.title||p.name}));
+  }catch(e){ partners=(cS('tl_partner',[])||[]).map(p=>p.name||p.title).filter(Boolean); }
+  const adminNotifs=(cS('tl_notifs',{})['@admin']||[]).slice().reverse().slice(0,15);
+  let coupons=[];
+  try{ coupons=await TL.allCoupons(); }catch(e){ coupons=[]; }
+  const uSel=id=>'<select id="'+id+'"><option value="@all">📣 전체 회원 ('+users.length+'명)</option>'+users.map(u=>'<option value="'+esc2(u)+'">'+esc2(u)+'</option>').join('')+'</select>';
+
+  document.getElementById('commBody').innerHTML=
+  '<h3 style="margin-bottom:4px">🎟 쿠폰 · 알림 발송</h3>'+
+  '<p class="hint">제휴업체 예약이 확인된 회원에게 쿠폰을 선물하거나, 공지 알림을 보낼 수 있습니다.</p>'+
+  (!users.length?'<div class="empty">가입한 회원이 없습니다.</div>':
+  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px">'+
+
+  /* 쿠폰 발송 */
+  '<div style="background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:15px">'+
+  '<b style="font-size:14px;color:var(--gold)">🎟 쿠폰 선물하기</b>'+
+  '<label>받는 회원 *</label>'+uSel('cpUser')+
+  '<label>쿠폰명 *</label><input id="cpTitle" placeholder="예: 웰컴 드링크 1잔 무료">'+
+  '<label>관련 제휴업체 (선택)</label><select id="cpPartner"><option value="">선택 안 함</option>'+partners.map(p=>'<option>'+esc2(p)+'</option>').join('')+'</select>'+
+  '<label>내용 / 사용 조건</label><textarea id="cpDesc" style="min-height:60px" placeholder="예: 8월 31일까지 · 테이블 예약 고객 한정"></textarea>'+
+  '<label>쿠폰 코드</label>'+
+  '<div style="display:flex;gap:8px"><input id="cpCode" placeholder="TL-XXXXXX" style="flex:1;font-family:monospace">'+
+  '<button class="btn btn-line btn-sm" onclick="genCode()">자동생성</button></div>'+
+  '<label style="margin-top:10px"><input type="checkbox" id="cpUniq" style="width:auto;margin-right:6px" checked>전체 발송 시 <b>회원마다 다른 코드</b> 자동 생성 (중복 사용 방지)</label>'+
+  '<div style="margin-top:12px"><button class="btn btn-gold btn-sm" onclick="sendCoupon()">🎁 쿠폰 발송</button></div></div>'+
+
+  /* 알림 발송 */
+  '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:15px">'+
+  '<b style="font-size:14px">🔔 알림 보내기</b>'+
+  '<label>대상</label><select id="ntTarget"><option value="@all">📣 전체 회원</option>'+users.map(u=>'<option value="'+esc2(u)+'">'+esc2(u)+'</option>').join('')+'</select>'+
+  '<label>제목 *</label><input id="ntTitle" placeholder="예: 이번 주말 방콕 정모 안내">'+
+  '<label>내용</label><textarea id="ntBody" style="min-height:60px"></textarea>'+
+  '<div style="margin-top:12px"><button class="btn btn-gold btn-sm" onclick="sendNotifA()">🔔 알림 발송</button></div></div>'+
+  '</div>')+
+
+  /* 관리자 수신함: 예약 클릭·신규 가입 */
+  '<div style="margin-top:16px"><h3 style="font-size:14px;margin-bottom:6px">📥 관리자 수신함 <small style="color:var(--sub);font-weight:400">— 예약 문의 클릭 · 신규 가입</small></h3>'+
+  (adminNotifs.length?adminNotifs.map(x=>
+    '<div class="item" style="'+(x.icon==='📅'?'border-left-color:var(--green)':'')+'">'+
+    '<div class="item-top"><div class="item-name" style="font-size:13px">'+x.icon+' '+esc2(x.title)+'</div>'+
+    '<small style="color:var(--sub)">'+ago(x.ts)+'</small></div>'+
+    '<div class="item-tip">'+esc2(x.body||'')+'</div></div>').join('')+
+    '<button class="btn btn-line btn-sm" style="margin-top:8px" onclick="clearAdminInbox()">수신함 비우기</button>'
+  :'<div class="empty" style="padding:18px">아직 수신된 소식이 없습니다.<br>회원이 제휴업체 예약 링크를 누르거나 가입하면 여기에 표시됩니다.</div>')+'</div>'+
+
+  /* 발송 쿠폰 현황 · 사용 관리 */
+  '<div style="margin-top:20px"><h3 style="font-size:14px;margin-bottom:4px">🎟 발송 쿠폰 현황</h3>'+
+  '<p class="hint" style="margin-bottom:8px">발송한 쿠폰의 사용 여부를 확인하고, 오프라인에서 사용을 처리할 수 있습니다.</p>'+
+  (function(){
+    if(!coupons.length) return '<div class="empty" style="padding:18px">아직 발송한 쿠폰이 없습니다.</div>';
+    const total=coupons.length, usedN=coupons.filter(c=>c.used).length;
+    return '<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">'+
+      '<span class="pill" style="background:var(--panel2);border:1px solid var(--line);padding:5px 11px;border-radius:20px;font-size:12px">전체 <b>'+total+'</b></span>'+
+      '<span class="pill" style="background:#25402c;border:1px solid var(--green);color:#9fe0b0;padding:5px 11px;border-radius:20px;font-size:12px">사용완료 <b>'+usedN+'</b></span>'+
+      '<span class="pill" style="background:var(--panel2);border:1px solid var(--gold);color:var(--gold);padding:5px 11px;border-radius:20px;font-size:12px">미사용 <b>'+(total-usedN)+'</b></span></div>'+
+      coupons.map(c=>{
+        const dt=new Date(c.created_at); const when=(dt.getMonth()+1)+'/'+dt.getDate();
+        return '<div class="item" style="'+(c.used?'opacity:.6;border-left-color:var(--green)':'border-left-color:var(--gold)')+'">'+
+        '<div class="item-top"><div class="item-name" style="font-size:13px">'+(c.used?'✅ ':'🎟 ')+esc2(c.title)+'</div>'+
+        '<small style="color:var(--sub)">'+when+'</small></div>'+
+        '<div class="item-meta" style="font-size:11.5px;color:var(--sub);margin:3px 0">👤 '+esc2(c.nick)+(c.partner?' · 🏪 '+esc2(c.partner):'')+(c.code?' · <span style="font-family:monospace;color:var(--gold)">'+esc2(c.code)+'</span>':'')+'</div>'+
+        (c.descr?'<div class="item-tip" style="font-size:11.5px">'+esc2(c.descr)+'</div>':'')+
+        '<div class="item-btns" style="margin-top:8px">'+
+        (c.used
+          ? '<span style="font-size:11.5px;color:var(--green);font-weight:700">사용완료</span> <button class="btn btn-line btn-sm" onclick="toggleCoupon('+c.id+',false)">사용취소</button>'
+          : '<button class="btn btn-gold btn-sm" onclick="toggleCoupon('+c.id+',true)">✔ 사용 확인 처리</button>')+
+        '</div></div>';
+      }).join('');
+  })()+'</div>';
+}
+/* 쿠폰 사용 여부 토글 (관리자) */
+
+async function setFeatured(ts,pos){
+  const p=cS('tl_partner',[]).find(x=>x.ts===ts);
+  if(!p||p.id==null){ alert('서버에 저장된 업체만 배너 지정이 가능합니다.'); return; }
+  try{
+    await TL.postUpdate(p.id,{kind:pos});
+    toast(pos==='featured-left'?'왼쪽 배너에 노출합니다 📢':pos==='featured-right'?'오른쪽 배너에 노출합니다 📢':'배너에서 내렸습니다');
+    await reloadBoard('partner'); renderContent();
+  }catch(e){ alert(e.message); }
+}
+
+async function toggleCoupon(id,used){
+  if(used && !confirm('이 쿠폰을 사용완료로 처리할까요?')) return;
+  try{ await TL.setCouponUsed(id,used); toast(used?'사용 처리했습니다':'사용취소했습니다'); await renderCouponAdmin(); }
+  catch(e){ alert(e.message); }
+}
+function randCode(){
+  const s='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let r='TL-';
+  for(let i=0;i<6;i++) r+=s[Math.floor(Math.random()*s.length)];
+  return r;
+}
+async function sendCoupon(){
+  const target=document.getElementById('cpUser').value;
+  const title=document.getElementById('cpTitle').value.trim();
+  if(!title){ alert('쿠폰명을 입력해주세요.'); return; }
+  const partner=document.getElementById('cpPartner').value;
+  const desc=document.getElementById('cpDesc').value.trim();
+  const baseCode=document.getElementById('cpCode').value.trim();
+  const uniq=document.getElementById('cpUniq').checked;
+  const users=Object.keys(cS('tl_users',{}));
+  const targets=target==='@all'?users:[target];
+  if(!targets.length){ alert('발송할 회원이 없습니다.'); return; }
+  if(target==='@all' && !confirm('전체 회원 '+targets.length+'명에게 "'+title+'" 쿠폰을 보낼까요?')) return;
+  toast('발송 중…');
+  try{
+    for(let i=0;i<targets.length;i++){
+      const code=(targets.length>1&&uniq)?randCode():baseCode;
+      await TL.couponSend(targets[i],{title,partner,descr:desc,code});
+    }
+    document.getElementById('cpTitle').value=''; document.getElementById('cpDesc').value=''; document.getElementById('cpCode').value='';
+    toast(targets.length>1?targets.length+'명에게 쿠폰을 발송했습니다 🎁':targets[0]+' 님에게 쿠폰을 보냈습니다 🎁');
+    await renderCouponAdmin();
+  }catch(e){ alert('발송 실패: '+e.message); }
+}
+function sendNotifA(){
+  const target=document.getElementById('ntTarget').value;
+  const title=document.getElementById('ntTitle').value.trim();
+  if(!title){ alert('제목을 입력해주세요.'); return; }
+  pushNotifA(target,'📣',title,document.getElementById('ntBody').value.trim());
+  document.getElementById('ntTitle').value=''; document.getElementById('ntBody').value='';
+  toast(target==='@all'?'전체 회원에게 알림을 보냈습니다':target+' 님에게 알림을 보냈습니다');
+}
+function clearAdminInbox(){
+  if(!confirm('관리자 수신함을 비울까요?')) return;
+  const all=cS('tl_notifs',{}); all['@admin']=[]; cSS('tl_notifs',all);
+  toast('비웠습니다'); renderCouponAdmin();
+}
+
+/* --- 고객센터 설정 --- */
+function supportA(){ return cS('tl_support',{}); }
+let _dmActive=null;  // 현재 선택된 회원 id
+async function renderDMAdmin(){
+  const box=document.getElementById('commBody');
+  box.innerHTML='<div style="padding:24px;text-align:center;color:var(--sub)">불러오는 중…</div>';
+  let all=[];
+  try{ all=await TL.allDMs(2000); }catch(e){ box.innerHTML='<div class="empty">쪽지를 불러올 수 없습니다.</div>'; return; }
+  // 회원별로 그룹핑
+  const threads={};
+  all.forEach(m=>{
+    if(!threads[m.member_id]) threads[m.member_id]={id:m.member_id,nick:m.member_nick,msgs:[],unread:0,last:null};
+    threads[m.member_id].msgs.push(m);
+    threads[m.member_id].last=m;
+    if(!m.from_admin && !m.read_by_admin) threads[m.member_id].unread++;
+  });
+  const list=Object.values(threads).sort((x,y)=>new Date(y.last.created_at)-new Date(x.last.created_at));
+  const when=ts=>{ const d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+
+  box.innerHTML=
+    '<div style="margin-bottom:12px"><h3 style="font-size:15px;margin-bottom:4px">✉️ 1:1 쪽지 관리</h3>'+
+    '<p class="hint" style="margin-bottom:0">회원과 주고받은 비공개 대화입니다. 왼쪽에서 회원을 선택하면 대화가 열립니다. 새 회원에게 먼저 보내려면 아래 "새 쪽지" 버튼을 누르세요.</p></div>'+
+    '<div style="margin-bottom:12px"><button class="btn btn-gold btn-sm" onclick="newDMPrompt()">✏️ 새 쪽지 보내기</button></div>'+
+    '<div style="display:grid;grid-template-columns:230px 1fr;gap:14px;align-items:start" id="dmGrid">'+
+    '<div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;max-height:60vh;overflow-y:auto">'+
+    (list.length?list.map(t=>
+      '<div onclick="openDMThread(\''+t.id+'\',\''+esc2(t.nick).replace(/\x27/g,"")+'\')" style="padding:11px 13px;border-bottom:1px solid var(--line);cursor:pointer;'+(_dmActive===t.id?'background:var(--panel2)':'')+'">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px">'+esc2(t.nick)+'</b>'+(t.unread?'<span style="background:#ff4444;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:800">'+t.unread+'</span>':'')+'</div>'+
+      '<div style="font-size:11px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(t.last.from_admin?'나: ':'')+esc2(t.last.text)+'</div>'+
+      '</div>').join(''):'<div class="empty" style="padding:20px;font-size:12px">아직 대화가 없습니다.</div>')+
+    '</div>'+
+    '<div id="dmConvo" style="border:1px solid var(--line);border-radius:12px;min-height:400px;display:flex;flex-direction:column">'+
+    '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:13px;padding:40px">← 왼쪽에서 회원을 선택하세요</div>'+
+    '</div></div>';
+
+  window._dmThreads=threads;
+  // 이전 선택 유지
+  if(_dmActive && threads[_dmActive]) openDMThread(_dmActive, threads[_dmActive].nick);
+  refreshDMBadge();
+}
+
+async function openDMThread(memberId, nick){
+  _dmActive=memberId;
+  const t=(window._dmThreads||{})[memberId];
+  const convo=document.getElementById('dmConvo'); if(!convo) return;
+  const when=ts=>{ const d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+  const msgs=t?t.msgs:[];
+  convo.innerHTML=
+    '<div style="padding:11px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">'+
+    '<b style="font-size:14px">👤 '+esc2(nick)+'</b>'+
+    '<button class="btn btn-red btn-sm" onclick="deleteDMThread(\''+memberId+'\',\''+esc2(nick).replace(/\x27/g,"")+'\')">대화 삭제</button></div>'+
+    '<div id="dmAdminThread" style="flex:1;max-height:44vh;overflow-y:auto;padding:14px;background:var(--panel2)">'+
+    msgs.map(m=>{
+      const t2=when(m.created_at);
+      if(m.from_admin){
+        return '<div style="display:flex;justify-content:flex-end;margin-bottom:11px"><div style="max-width:76%;text-align:right"><div style="background:var(--gold);color:#3a2408;padding:8px 12px;border-radius:14px 3px 14px 14px;font-size:13px;line-height:1.5;white-space:pre-wrap;text-align:left;display:inline-block">'+esc2(m.text)+'</div><div style="font-size:9.5px;color:var(--sub);margin-top:3px">나 · '+t2+(m.read_by_member?' · 읽음':'')+'</div></div></div>';
+      }
+      return '<div style="display:flex;margin-bottom:11px"><div style="max-width:76%"><div style="background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:8px 12px;border-radius:3px 14px 14px 14px;font-size:13px;line-height:1.5;white-space:pre-wrap">'+esc2(m.text)+'</div><div style="font-size:9.5px;color:var(--sub);margin-top:3px">'+esc2(nick)+' · '+t2+'</div></div></div>';
+    }).join('')+
+    '</div>'+
+    '<div style="display:flex;gap:8px;padding:11px;border-top:1px solid var(--line)">'+
+    '<input id="dmAdminInput" placeholder="답장 입력…" style="flex:1;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:13px;font-family:inherit" onkeydown="if(event.key===\'Enter\')sendAdminDM()">'+
+    '<button class="btn btn-gold btn-sm" onclick="sendAdminDM()">전송</button></div>';
+  const th=document.getElementById('dmAdminThread'); if(th) th.scrollTop=th.scrollHeight;
+  // 읽음 처리
+  try{ await TL.markDMReadAdmin(memberId); }catch(e){}
+  // 목록 하이라이트 갱신
+  refreshDMBadge();
+}
+
+async function sendAdminDM(){
+  if(!_dmActive) return;
+  const inp=document.getElementById('dmAdminInput'); const txt=inp.value.trim();
+  if(!txt) return;
+  const t=(window._dmThreads||{})[_dmActive];
+  const nick=t?t.nick:'';
+  inp.value='';
+  try{
+    await TL.sendDMToMember(_dmActive, nick, txt);
+    await renderDMAdmin();
+  }catch(e){ alert('전송 실패: '+e.message); inp.value=txt; }
+}
+
+async function newDMPrompt(){
+  let members=[];
+  try{ members=await TL.memberList(); }catch(e){ alert('회원 목록을 불러올 수 없습니다.'); return; }
+  if(!members.length){ alert('등록된 회원이 없습니다.'); return; }
+  const nick=prompt('쪽지를 보낼 회원 닉네임을 입력하세요:');
+  if(!nick) return;
+  const m=members.find(x=>x.nick===nick.trim());
+  if(!m){ alert('"'+nick+'" 회원을 찾을 수 없습니다. 닉네임을 정확히 입력해주세요.'); return; }
+  const txt=prompt(m.nick+' 님에게 보낼 메시지:');
+  if(!txt||!txt.trim()) return;
+  try{
+    await TL.sendDMToMember(m.id, m.nick, txt.trim());
+    toast('쪽지를 보냈습니다 ✉️');
+    _dmActive=m.id;
+    await renderDMAdmin();
+  }catch(e){ alert('전송 실패: '+e.message); }
+}
+
+async function deleteDMThread(memberId, nick){
+  if(!confirm('"'+nick+'" 님과의 대화를 모두 삭제할까요? 되돌릴 수 없습니다.')) return;
+  try{
+    await TL.deleteDMThread(memberId);
+    _dmActive=null;
+    toast('대화를 삭제했습니다');
+    await renderDMAdmin();
+  }catch(e){ alert('삭제 실패: '+e.message); }
+}
+
+async function refreshDMBadge(){
+  try{
+    const n=await TL.unreadDMAdmin();
+    const b=document.getElementById('dmBadge');
+    if(b){ b.style.display=n>0?'inline-block':'none'; b.textContent=n>99?'99+':String(n); }
+  }catch(e){}
+}
+
+async function renderBookingAdmin(){
+  document.getElementById('commBody').innerHTML='<div style="padding:24px;text-align:center;color:var(--sub)">불러오는 중…</div>';
+  let items=[];
+  try{ items=await TL.adminInbox(150); }catch(e){ items=[]; }
+  const box=document.getElementById('commBody');
+  const when=ts=>{ const d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+  box.innerHTML=
+    '<div style="margin-bottom:6px"><h3 style="font-size:15px;margin-bottom:4px">📅 예약 · 문의 접수함</h3>'+
+    '<p class="hint" style="margin-bottom:12px">회원이 예약 링크가 없는 제휴업체에서 "예약·문의"를 누르거나, 예약 버튼을 클릭하면 여기에 접수됩니다. 확인 후 회원에게 직접 연락해주세요.</p></div>'+
+    (items.length?
+      '<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">'+
+      '<span class="pill" style="background:var(--panel2);border:1px solid var(--gold);color:var(--gold);padding:5px 12px;border-radius:20px;font-size:12px">📥 전체 <b>'+items.length+'</b>건</span></div>'+
+      items.map(n=>
+        '<div class="item" style="border-left-color:var(--gold)">'+
+        '<div class="item-top"><div class="item-name" style="font-size:13.5px">'+esc2(n.icon||'📅')+' '+esc2(n.title||'예약 문의')+'</div>'+
+        '<small style="color:var(--sub)">'+when(n.created_at)+'</small></div>'+
+        '<div class="item-tip" style="font-size:12.5px;line-height:1.6;margin-top:5px;white-space:pre-wrap">'+esc2(n.body||'')+'</div>'+
+        '<div class="item-btns" style="margin-top:8px"><button class="btn btn-red btn-sm" onclick="delBooking('+n.id+')">확인 완료 · 삭제</button></div>'+
+        '</div>').join('')
+      :'<div class="empty" style="padding:30px">아직 접수된 예약·문의가 없습니다.<br><span style="font-size:11.5px">회원이 제휴업체에서 예약·문의를 누르면 여기에 표시됩니다.</span></div>');
+}
+async function delBooking(id){
+  if(!confirm('이 문의를 삭제할까요? (확인 완료 처리)')) return;
+  try{ await TL.adminInboxDelete(id); toast('삭제되었습니다'); await renderBookingAdmin(); }
+  catch(e){ alert(e.message); }
+}
+
+let _roomsCache=null;
+const ROOM_APP_OPTS=[['kakao','💛 카카오톡'],['line','💚 라인'],['telegram','✈️ 텔레그램'],['etc','💬 기타']];
+async function renderRoomsAdmin(){
+  const box=document.getElementById('commBody');
+  box.innerHTML='<div style="padding:24px;text-align:center;color:var(--sub)">불러오는 중…</div>';
+  try{ _roomsCache=await TL.getSetting('chatrooms',[]); }catch(e){ _roomsCache=[]; }
+  const rooms=_roomsCache||[];
+  const appLb=k=>({kakao:'💛 카카오톡',line:'💚 라인',telegram:'✈️ 텔레그램',etc:'💬 기타'}[k]||k);
+  box.innerHTML=
+    '<div style="margin-bottom:12px"><h3 style="font-size:15px;margin-bottom:4px">💬 단체 대화방 관리</h3>'+
+    '<p class="hint" style="margin-bottom:0">카카오톡·라인·텔레그램 단톡방의 초대 링크를 등록하면 회원 화면에 버튼으로 표시됩니다. 각 앱에서 "초대 링크 복사"로 링크를 만들어 붙여넣으세요.</p></div>'+
+    // 등록 폼
+    '<div style="background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:15px;margin-bottom:16px">'+
+    '<b style="font-size:13.5px;color:var(--gold)">＋ 단톡방 추가</b>'+
+    '<div class="row2" style="margin-top:8px"><div><label>앱 종류</label><select id="rmApp">'+ROOM_APP_OPTS.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select></div>'+
+    '<div><label>지역 (선택)</label><input id="rmRegion" placeholder="예: 방콕 (비워도 됨)"></div></div>'+
+    '<label>방 이름 *</label><input id="rmName" placeholder="예: 방콕 자유여행 정보방">'+
+    '<label>설명 (선택)</label><input id="rmDesc" placeholder="예: 방콕 실시간 정보·맛집 공유">'+
+    '<label>초대 링크 *</label><input id="rmLink" placeholder="https://open.kakao.com/... 또는 https://line.me/... / https://t.me/...">'+
+    '<div style="margin-top:12px"><button class="btn btn-gold btn-sm" onclick="addRoom()">단톡방 추가</button></div></div>'+
+    // 목록
+    (rooms.length?
+      '<div style="display:flex;flex-direction:column;gap:8px">'+rooms.map((r,i)=>
+        '<div class="item"><div class="item-top"><div class="item-name" style="font-size:13.5px">'+appLb(r.app)+' · '+esc2(r.name)+'</div>'+
+        '<div class="item-btns"><button class="btn btn-line btn-sm" onclick="moveRoom('+i+',-1)" '+(i===0?'disabled':'')+'>▲</button>'+
+        '<button class="btn btn-line btn-sm" onclick="moveRoom('+i+',1)" '+(i===rooms.length-1?'disabled':'')+'>▼</button>'+
+        '<button class="btn btn-red btn-sm" onclick="delRoom('+i+')">삭제</button></div></div>'+
+        (r.desc?'<div class="item-tip" style="font-size:12px">'+esc2(r.desc)+'</div>':'')+
+        '<div style="font-size:11px;color:var(--sub);word-break:break-all;margin-top:4px">🔗 '+esc2(r.link)+(r.region?' · 📍'+esc2(r.region):'')+'</div>'+
+        '</div>').join('')+'</div>'
+      :'<div class="empty" style="padding:24px">아직 등록된 단톡방이 없습니다. 위에서 추가해주세요.</div>');
+}
+
+async function addRoom(){
+  const name=document.getElementById('rmName').value.trim();
+  const link=document.getElementById('rmLink').value.trim();
+  if(!name){ alert('방 이름을 입력해주세요.'); return; }
+  if(!link || !/^https?:\/\//.test(link)){ alert('올바른 초대 링크(https://...)를 입력해주세요.'); return; }
+  const room={app:document.getElementById('rmApp').value, name, desc:document.getElementById('rmDesc').value.trim(),
+    region:document.getElementById('rmRegion').value.trim(), link};
+  const rooms=(_roomsCache||[]).slice(); rooms.push(room);
+  try{ await TL.setSetting('chatrooms',rooms); toast('단톡방이 추가되었습니다 💬'); await renderRoomsAdmin(); }
+  catch(e){ alert('저장 실패: '+e.message); }
+}
+async function delRoom(i){
+  if(!confirm('이 단톡방을 삭제할까요?')) return;
+  const rooms=(_roomsCache||[]).slice(); rooms.splice(i,1);
+  try{ await TL.setSetting('chatrooms',rooms); toast('삭제되었습니다'); await renderRoomsAdmin(); }
+  catch(e){ alert(e.message); }
+}
+async function moveRoom(i,dir){
+  const rooms=(_roomsCache||[]).slice(); const j=i+dir;
+  if(j<0||j>=rooms.length) return;
+  [rooms[i],rooms[j]]=[rooms[j],rooms[i]];
+  try{ await TL.setSetting('chatrooms',rooms); await renderRoomsAdmin(); }
+  catch(e){ alert(e.message); }
+}
+
+
+function renderSupportAdmin(){
+  const sp=supportA();
+  const blockUI=(key,icon,title,hint)=>
+  '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:15px">'+
+  '<b style="font-size:14px">'+icon+' '+title+'</b>'+
+  '<p class="hint" style="margin:6px 0 4px">'+hint+'</p>'+
+  '<label>연결 링크 (LINE / 카카오 오픈채팅 / 전화 / URL)</label>'+
+  '<input id="'+key+'Link" value="'+esc2(sp[key+'Link']||'')+'" placeholder="https://line.me/ti/p/~아이디 또는 tel:+66812345678">'+
+  '<label>QR 이미지 — 고객이 이미지를 누르면 위 링크로 바로 연결됩니다</label>'+
+  '<div class="row2" style="align-items:start">'+
+  '<div><input type="file" accept="image/*" style="padding:8px;font-size:12px" onchange="readSupportQR(this,\''+key+'\')">'+
+  '<input id="'+key+'Img" value="'+esc2((sp[key+'Img']||'').slice(0,80)===sp[key+'Img']?(sp[key+'Img']||''):'')+'" placeholder="또는 이미지 URL 입력" style="margin-top:6px" oninput="prevSupportQR(\''+key+'\')"></div>'+
+  '<div id="'+key+'Prev" style="background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:104px;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:11.5px;padding:8px">'+
+  (sp[key+'Img']?'<img src="'+sp[key+'Img']+'" style="max-width:100%;max-height:150px;border-radius:8px;background:#fff;padding:4px">':'미리보기')+'</div></div>'+
+  '</div>';
+
+  document.getElementById('commBody').innerHTML=
+  '<h3 style="margin-bottom:4px">🎧 고객센터 설정</h3>'+
+  '<p class="hint">저장하면 커뮤니티의 "고객센터" 메뉴에 QR과 연결 버튼이 바로 표시됩니다.</p>'+
+  '<div style="display:grid;gap:14px">'+
+  blockUI('cs','🎧','고객센터 문의','계정·신고·건의·제휴 등 일반 문의 채널입니다.')+
+  blockUI('bk','📅','예약 상담문의','클럽·라운지·마사지·숙소 예약 상담 채널입니다.')+
+  '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:15px">'+
+  '<label style="margin-top:0">⏰ 상담 가능 시간 안내 (선택)</label>'+
+  '<input id="spHours" value="'+esc2(sp.hours||'')+'" placeholder="예: 매일 10:00 ~ 22:00 (태국시간)"></div>'+
+  '</div>'+
+  '<div style="margin-top:14px"><button class="btn btn-gold" onclick="saveSupport()">저장하기</button></div>';
+}
+const _qrTmp={};
+function readSupportQR(inp,key){
+  const f=inp.files[0]; if(!f) return;
+  if(f.size>500000){ alert('이미지는 500KB 이하로 올려주세요.'); inp.value=''; return; }
+  const r=new FileReader();
+  r.onload=e=>{ _qrTmp[key]=e.target.result;
+    document.getElementById(key+'Prev').innerHTML='<img src="'+e.target.result+'" style="max-width:100%;max-height:150px;border-radius:8px;background:#fff;padding:4px">';
+    document.getElementById(key+'Img').value=''; };
+  r.readAsDataURL(f);
+}
+function prevSupportQR(key){
+  const v=document.getElementById(key+'Img').value.trim();
+  if(v){ delete _qrTmp[key];
+    document.getElementById(key+'Prev').innerHTML='<img src="'+v+'" style="max-width:100%;max-height:150px;border-radius:8px;background:#fff;padding:4px">'; }
+}
+function saveSupport(){
+  const sp=supportA();
+  ['cs','bk'].forEach(key=>{
+    let link=document.getElementById(key+'Link').value.trim();
+    if(link&&!/^(https?:|tel:)/.test(link)) link='https://'+link;
+    sp[key+'Link']=link;
+    const urlV=document.getElementById(key+'Img').value.trim();
+    if(_qrTmp[key]) sp[key+'Img']=_qrTmp[key];
+    else if(urlV) sp[key+'Img']=urlV;
+    else if(urlV==='' && !_qrTmp[key] && document.getElementById(key+'Prev').innerHTML==='미리보기') sp[key+'Img']='';
+  });
+  sp.hours=document.getElementById('spHours').value.trim();
+  cSS('tl_support',sp);
+  toast('고객센터 설정이 저장되었습니다 🎧');
+}
+
+/* --- 채팅 관리 --- */
+let chatSearch='';
+function bannedA(){ return cS('tl_banned',[]); }
+function saveBannedA(a){ cSS('tl_banned',a); }
+function renderChatAdmin(){
+  const words=bannedA();
+  let chat=cS('tl_chat',[]).slice().reverse();
+  if(chatSearch) chat=chat.filter(c=>c.n.includes(chatSearch)||c.t.includes(chatSearch));
+  const hasBanned=t=>{ const low=t.toLowerCase(); return words.some(w=>w&&low.includes(w.toLowerCase())); };
+  const uniq=[...new Set(cS('tl_chat',[]).map(c=>c.n))];
+
+  document.getElementById('commBody').innerHTML=
+  '<h3 style="margin-bottom:4px">💬 채팅 관리</h3>'+
+
+  /* 공지 배포 */
+  '<div style="background:linear-gradient(135deg,#2b2210,#25324a);border:1px solid var(--gold);border-radius:12px;padding:14px;margin:12px 0">'+
+  '<b style="font-size:13.5px;color:var(--gold)">📢 공지사항 배포</b>'+
+  '<p class="hint" style="margin:6px 0 10px">작성한 공지는 채팅방에 <b>관리자 공지 메시지</b>로 배포되며, 최신 공지는 채팅방 상단에 고정됩니다.</p>'+
+  '<textarea id="noticeIn" placeholder="예: 8월 2일(일) 방콕 정모 신청이 시작되었습니다!" '+
+  'style="width:100%;min-height:64px;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:10px 12px;font-size:13px;font-family:inherit;line-height:1.6;resize:vertical"></textarea>'+
+  '<div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap">'+
+  '<button class="btn btn-gold btn-sm" onclick="sendNotice()">📢 공지로 배포 (상단 고정)</button>'+
+  '<button class="btn btn-line btn-sm" style="border-color:var(--gold);color:var(--gold)" onclick="sendAdminChat()">👑 관리자 채팅으로 전송</button></div>'+
+  '<p class="hint" style="margin:8px 0 0">공지는 금색 박스+상단 고정, 관리자 채팅은 👑 왕관 아바타와 OFFICIAL 배지가 붙은 금색 말풍선으로 표시됩니다.</p>'+
+  '</div>'+
+
+  /* 금지단어 설정 */
+  '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0">'+
+  '<b style="font-size:13.5px">🚫 금지단어 설정</b>'+
+  '<p class="hint" style="margin:6px 0 10px">등록된 단어가 포함된 메시지는 <b>전송이 차단</b>되고, 기존 메시지에서는 <b>★로 마스킹</b>되어 표시됩니다.</p>'+
+  '<div style="display:flex;gap:8px">'+
+  '<input id="bwInput" placeholder="금지할 단어 입력" style="flex:1;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px 12px;font-size:13px;font-family:inherit" onkeydown="if(event.key===\'Enter\')addBanned()">'+
+  '<button class="btn btn-gold btn-sm" onclick="addBanned()">추가</button></div>'+
+  '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:11px">'+
+  (words.length?words.map((w,i)=>
+    '<span style="display:inline-flex;align-items:center;gap:6px;background:#3d2436;color:var(--red);border:1px solid var(--red);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700">'+esc2(w)+
+    '<span style="cursor:pointer;font-weight:900" onclick="delBanned('+i+')">✕</span></span>').join('')
+  :'<span style="color:var(--sub);font-size:12px">등록된 금지단어가 없습니다</span>')+
+  '</div></div>'+
+
+  /* 검색·일괄 관리 */
+  '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center">'+
+  '<input id="chatSearchIn" value="'+esc2(chatSearch)+'" placeholder="🔍 닉네임·내용 검색" style="flex:1;min-width:160px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px 12px;font-size:13px;font-family:inherit" oninput="chatSearch=this.value;refreshChatList()">'+
+  '<select id="chatUserSel" style="background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px;font-size:12.5px;font-family:inherit">'+
+  '<option value="">회원 선택</option>'+uniq.map(n=>'<option>'+esc2(n)+'</option>').join('')+'</select>'+
+  '<button class="btn btn-red btn-sm" onclick="delUserChat()">선택 회원 메시지 전체 삭제</button>'+
+  '<button class="btn btn-red btn-sm" onclick="clearChat()">전체 비우기</button>'+
+  '</div>'+
+  '<div id="chatMsgList"></div>';
+  refreshChatList();
+}
+async function sendAdminChat(){
+  const ta=document.getElementById('noticeIn'), txt=ta.value.trim();
+  if(!txt){ alert('내용을 입력해주세요.'); return; }
+  try{
+    await TL.chatSend(txt,{notice:false,isAdmin:true});
+    ta.value='';
+    toast('관리자 채팅으로 전송되었습니다 👑');
+    await reloadChat(); refreshChatList();
+  }catch(e){ alert('전송 실패: '+e.message); }
+  return;
+}
+async function sendNotice(){
+  const ta=document.getElementById('noticeIn'), txt=ta.value.trim();
+  if(!txt){ alert('공지 내용을 입력해주세요.'); return; }
+  try{
+    await TL.chatSend(txt,{notice:true,isAdmin:true});
+    ta.value='';
+    toast('공지가 채팅방에 배포되었습니다 📢');
+    await reloadChat(); refreshChatList();
+  }catch(e){ alert('공지 배포 실패: '+e.message); }
+  return;
+}
+function refreshChatList(){
+  const words=bannedA();
+  const hasBanned=t=>{ const low=t.toLowerCase(); return words.some(w=>w&&low.includes(w.toLowerCase())); };
+  let chat=cS('tl_chat',[]).slice().reverse();
+  if(chatSearch) chat=chat.filter(c=>c.n.includes(chatSearch)||c.t.includes(chatSearch)||
+    (c.replies||[]).some(r=>r.n.includes(chatSearch)||r.t.includes(chatSearch)));
+  document.getElementById('chatMsgList').innerHTML=
+  (chat.length?chat.map(c=>{
+    const reps=(c.replies||[]).map(r=>
+      '<div style="margin:6px 0 0 14px;padding:7px 10px;background:var(--panel);border-left:2px solid var(--line);border-radius:0 8px 8px 8px;font-size:12px">'+
+      '<b>'+esc2(r.n)+'</b> '+esc2(r.t)+' <small style="color:var(--sub)">· '+ago(r.ts)+'</small>'+
+      (hasBanned(r.t)?' <span class="pill no">금지어</span>':'')+
+      ' <span style="color:var(--red);cursor:pointer;font-weight:800;margin-left:6px" onclick="delReply('+c.ts+','+r.ts+')">✕</span></div>').join('');
+    const isAdm=c.admin===true||(c.n==='관리자'&&!c.notice);
+    return '<div class="item" style="'+((c.notice||isAdm)?'border-left-color:var(--gold);background:#25324a':(hasBanned(c.t)?'border-left-color:var(--red)':''))+'">'+
+    '<div class="item-top"><div class="item-name" style="font-size:13px">'+
+    (c.notice?'📢 <span style="color:var(--gold)">공지</span> · ':(isAdm?'👑 <span style="color:var(--gold)">관리자 채팅</span> · ':''))+esc2(c.n)+
+    (hasBanned(c.t)?' <span class="pill no">금지어 포함</span>':'')+
+    ((c.replies||[]).length?' <span class="badge-src">답글 '+(c.replies||[]).length+'</span>':'')+'</div>'+
+    '<small style="color:var(--sub)">'+ago(c.ts)+'</small></div>'+
+    '<div class="item-tip">'+esc2(c.t)+'</div>'+reps+
+    '<div class="item-btns"><button class="btn btn-red btn-sm" onclick="delChatMsg('+c.ts+')">메시지 삭제</button></div></div>';
+  }).join('')
+  :'<div class="empty">'+(chatSearch?'검색 결과가 없습니다.':'채팅 메시지가 없습니다.')+'</div>');
+}
+async function delReply(msgTs,repTs){
+  const a=cS('tl_chat',[]);
+  const m=a.find(x=>x.ts===msgTs); if(!m||!m.replies) return;
+  const r=m.replies.find(x=>x.ts===repTs);
+  if(!r||r.id==null){ alert('서버에 저장된 답글만 삭제할 수 있습니다.'); return; }
+  try{
+    await TL.replyDelete(r.id);
+    toast('답글을 삭제했습니다'); await reloadChat(); refreshChatList();
+  }catch(e){ alert('삭제 실패: '+e.message); }
+}
+function addBanned(){
+  const inp=document.getElementById('bwInput'), w=inp.value.trim();
+  if(!w) return;
+  if(w.length>30){ alert('30자 이하로 입력해주세요.'); return; }
+  const a=bannedA();
+  if(a.includes(w)){ alert('이미 등록된 단어입니다.'); return; }
+  a.push(w); saveBannedA(a); toast('금지단어가 추가되었습니다'); renderChatAdmin();
+}
+function delBanned(i){
+  const a=bannedA(); a.splice(i,1); saveBannedA(a); toast('삭제되었습니다'); renderChatAdmin();
+}
+async function delUserChat(){
+  const n=document.getElementById('chatUserSel').value;
+  if(!n){ alert('회원을 선택해주세요.'); return; }
+  if(!confirm(n+' 님의 채팅 메시지를 전부 삭제할까요?')) return;
+  try{ await TL.chatDeleteByNick(n); }catch(e){} _cache.tl_chat=cS('tl_chat',[]).filter(c=>c.n!==n);
+  toast(n+' 님의 메시지를 삭제했습니다'); renderChatAdmin();
+}
+async function reloadChat(){
+  try{
+    const ch=await TL.chatList(200);
+    _cache.tl_chat=ch.map(c=>({id:c.id,n:c.nick,t:c.text,ts:new Date(c.created_at).getTime(),
+      notice:c.notice,admin:c.is_admin,
+      replies:(c.replies||[]).map(r=>({id:r.id,n:r.nick,t:r.text,ts:new Date(r.created_at).getTime()}))}));
+  }catch(e){ console.error(e); }
+}
+
+async function delChatMsg(ts){
+  const c=cS('tl_chat',[]).find(x=>x.ts===ts);
+  if(!c||c.id==null){ alert('서버에 저장된 메시지만 삭제할 수 있습니다.'); return; }
+  try{
+    await TL.chatDelete(c.id);
+    toast('삭제되었습니다'); await reloadChat(); refreshChatList();
+  }catch(e){ alert('삭제 실패: '+e.message); }
+}
+async function clearChat(){
+  if(!confirm('채팅 전체를 삭제할까요? 되돌릴 수 없습니다.')) return;
+  try{
+    const all=cS('tl_chat',[]);
+    for(const c of all){ if(c.id!=null) await TL.chatDelete(c.id); }
+    toast('채팅을 비웠습니다'); await reloadChat(); renderChatAdmin();
+  }catch(e){ alert('삭제 실패: '+e.message); }
+}
+
+/* ===== 로그인 ===== */
+function getPw(){ return ''; }
+
+function phoneToEmail(phone){
+  let d=String(phone).replace(/[^0-9]/g,'');
+  if(d.startsWith('82')) d='0'+d.slice(2);
+  else if(d.startsWith('66')) d='0'+d.slice(2);
+  d=d.replace(/^0+/,'0');
+  return d+'@tl.local';
+}
+
+async function login(){
+  const phone=(document.getElementById('gateEmail')||{}).value||'';
+  const pw=document.getElementById('pw').value;
+  const err=document.getElementById('gateErr')||document.getElementById('err');
+  if(err) err.textContent='로그인 중…';
+  try{
+    await TL.signIn(phoneToEmail(phone.trim()),pw);
+    if(!TL.isAdmin()){ await TL.signOut(); if(err) err.textContent='관리자 권한이 없는 계정입니다.'; return; }
+    document.getElementById('gate').style.display='none';
+    await bootAdmin();
+  }catch(e){ if(err) err.textContent=e.message; }
+}
+async function bootAdmin(){
+  const ms=await TL.members();
+  _cache.tl_members={}; _cache.tl_users={};
+  ms.forEach(m=>{
+    _cache.tl_members[m.nick]={id:m.id,level:m.level,blocked:m.blocked,posts:m.posts,chats:m.chats,
+      logins:m.logins,joined:new Date(m.created_at).getTime(),lastSeen:new Date(m.last_seen).getTime(),regions:{}};
+    _cache.tl_users[m.nick]={name:m.name,phone:m.phone,email:'',joined:new Date(m.created_at).getTime()};
+  });
+  _cache.tl_banned=await TL.getSetting('banned',[]);
+  _cache.tl_support=await TL.getSetting('support',{});
+  for(const b of ['meet','news','food','partner','gallery']){
+    _cache['tl_'+b]=(await TL.posts(b)).map(p=>({id:p.id,ts:new Date(p.created_at).getTime(),
+      title:p.title,name:p.title,cap:p.title,body:p.body,desc:p.body,author:p.author,
+      region:p.region,cat:p.cat,kind:p.kind,date:p.date,time:p.time,place:p.place,
+      price:p.price,link:p.link,map:p.map,img:p.img,benefit:p.benefit,soon:p.soon,joiners:p.joiners||[]}));
+  }
+  const ch=await TL.chatList(200);
+  _cache.tl_chat=ch.map(c=>({id:c.id,n:c.nick,t:c.text,ts:new Date(c.created_at).getTime(),
+    notice:c.notice,admin:c.is_admin,
+    replies:(c.replies||[]).map(r=>({id:r.id,n:r.nick,t:r.text,ts:new Date(r.created_at).getTime()}))}));
+  const nt=await TL.notifs();
+  _cache.tl_notifs={'@admin':nt.filter(x=>x.target==='@admin').map(x=>({ts:new Date(x.created_at).getTime(),icon:x.icon,title:x.title,body:x.body}))};
+  PLACES=await TL.getSetting('map_places',[]);
+  HIDDEN=await TL.getSetting('map_hidden',[]);
+  BOOKINGS=await TL.getSetting('map_bookings',{});
+  init();
+}
+function changePw(){
+  const cur=prompt('현재 비밀번호를 입력하세요'); if(cur===null) return;
+  if(cur!==getPw()){ alert('현재 비밀번호가 일치하지 않습니다.'); return; }
+  const np=prompt('새 비밀번호를 입력하세요 (4자 이상)'); if(!np) return;
+  if(np.length<4){ alert('4자 이상 입력해주세요.'); return; }
+   toast('비밀번호가 변경되었습니다');
+}
+function startAdmin(){ (async function(){
+  if(typeof TL==='undefined'){
+    const g=document.getElementById('gateErr');
+    if(g) g.innerHTML='<span style="color:var(--red)">서버 연결 실패: config.js 또는 인터넷 연결을 확인하세요.</span>';
+    return;
+  }
+  try{
+    await TL.init();
+    if(TL.isAdmin()){ document.getElementById('gate').style.display='none'; await bootAdmin(); }
+  }catch(e){
+    const g=document.getElementById('gateErr');
+    if(g) g.innerHTML='<span style="color:var(--red)">'+String(e.message||e)+'</span>';
+  }
+})(); }
+window.__bootTL(startAdmin);
+
+/* ===== 데이터 ===== */
+function load(){ return PLACES||[]; }
+function save(d){ PLACES=d; pushSetting('map_places',d); }
+function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'),2000); }
+
+let editId=null, curTab='all', pickmap, pin;
+
+function init(){
+  const sel=document.getElementById('fRegion');
+  if(!sel.options.length) REGIONS.forEach(r=>{const o=document.createElement('option');o.value=r.id;o.textContent=r.name;sel.appendChild(o);});
+  sel.onchange=()=>{const r=REGIONS.find(x=>x.id===sel.value); pickmap.setView(r.center,r.zoom);};
+
+  const bsel=document.getElementById('bRegion');
+  if(!bsel.options.length) REGIONS.forEach(r=>{const o=document.createElement('option');o.value=r.id;o.textContent=r.name;bsel.appendChild(o);});
+
+  if(!pickmap){
+    pickmap=L.map('pickmap',{zoomControl:true}).setView(REGIONS[0].center,REGIONS[0].zoom);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'&copy; OSM &copy; CARTO'}).addTo(pickmap);
+    pickmap.on('click',e=>{
+      document.getElementById('fLat').value=e.latlng.lat.toFixed(6);
+      document.getElementById('fLng').value=e.latlng.lng.toFixed(6);
+      syncPin();
+    });
+  }
+  setTimeout(()=>pickmap.invalidateSize(),250);
+  renderTabs(); renderList();
+}
+
+function syncPin(){
+  const la=parseFloat(document.getElementById('fLat').value), ln=parseFloat(document.getElementById('fLng').value);
+  if(isNaN(la)||isNaN(ln)) return;
+  const cat=document.getElementById('fCat').value;
+  const icon=L.divIcon({className:'',html:'<div class="mk" style="background:'+CAT_COLOR[cat]+'"><span>'+CAT_ICON[cat]+'</span></div>',iconSize:[24,24],iconAnchor:[12,22]});
+  if(pin) pickmap.removeLayer(pin);
+  pin=L.marker([la,ln],{icon}).addTo(pickmap);
+}
+document.getElementById('fCat').addEventListener('change',syncPin);
+
+function parsePid(v){
+  if(!v) return '';
+  v=v.trim();
+  const m=v.match(/query_place_id=([A-Za-z0-9_\-]+)/)||v.match(/place_id[=:]([A-Za-z0-9_\-]+)/)||v.match(/!1s(0x[0-9a-f:]+)/);
+  return m?m[1]:v;
+}
+
+function savePlace(){
+  const name=document.getElementById('fName').value.trim();
+  const la=parseFloat(document.getElementById('fLat').value), ln=parseFloat(document.getElementById('fLng').value);
+  if(!name){ alert('장소 이름을 입력해주세요.'); return; }
+  if(isNaN(la)||isNaN(ln)){ alert('지도를 클릭해 위치를 지정해주세요.'); return; }
+
+  const obj={
+    id: editId||('a'+Date.now()),
+    region: document.getElementById('fRegion').value,
+    c: document.getElementById('fCat').value,
+    n: name + (document.getElementById('fNew').checked?' 🆕':''),
+    lat: la, lng: ln,
+    r: parseFloat(document.getElementById('fRating').value)||0,
+    rc: parseInt(document.getElementById('fCount').value)||0,
+    a: document.getElementById('fAddr').value.trim(),
+    tip: document.getElementById('fTip').value.trim(),
+    pid: parsePid(document.getElementById('fPid').value),
+    z: zoneOf(document.getElementById('fRegion').value, la, ln),
+    admin: true,
+    ts: Date.now()
+  };
+  // 예약 연결
+  if(document.getElementById('fBkOn').checked){
+    const raw=document.getElementById('fBkLink').value.trim();
+    if(!raw){ alert('예약 연결 링크를 입력하거나 "사용"을 꺼주세요.'); return; }
+    const type=document.getElementById('fBkType').value;
+    obj.bk={type,rawLink:raw,link:normLink(type,raw),
+      label:document.getElementById('fBkLabel').value.trim()||'예약 문의',
+      img:document.getElementById('fBkImg').value.trim()};
+  }
+  const d=load();
+  if(editId){ const i=d.findIndex(x=>x.id===editId); if(i>=0) d[i]=obj; toast('수정되었습니다'); }
+  else { d.push(obj); toast('등록되었습니다'); }
+  save(d); resetForm(); renderTabs(); renderList();
+}
+
+function resetForm(){
+  editId=null;
+  ['fName','fRating','fCount','fAddr','fTip','fPid','fLat','fLng','fBkLink','fBkImg','fBkLabel'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('fNew').checked=false;
+  document.getElementById('fBkOn').checked=false;
+  document.getElementById('bkFields').style.display='none';
+  document.getElementById('qrPrev').innerHTML='미리보기';
+  document.getElementById('formTitle').textContent='새 장소 등록';
+  document.getElementById('saveBtn').textContent='등록하기';
+  if(pin){ pickmap.removeLayer(pin); pin=null; }
+}
+
+function editPlace(id){
+  const p=load().find(x=>x.id===id); if(!p) return;
+  setMode('new');
+  editId=id;
+  document.getElementById('fRegion').value=p.region;
+  document.getElementById('fCat').value=p.c;
+  document.getElementById('fName').value=p.n.replace(' 🆕','');
+  document.getElementById('fNew').checked=p.n.includes('🆕');
+  document.getElementById('fRating').value=p.r||'';
+  document.getElementById('fCount').value=p.rc||'';
+  document.getElementById('fAddr').value=p.a||'';
+  document.getElementById('fTip').value=p.tip||'';
+  document.getElementById('fPid').value=p.pid||'';
+  document.getElementById('fLat').value=p.lat; document.getElementById('fLng').value=p.lng;
+  // 예약 정보
+  document.getElementById('fBkOn').checked=!!p.bk;
+  document.getElementById('bkFields').style.display=p.bk?'block':'none';
+  document.getElementById('fBkType').value=p.bk?p.bk.type:'line';
+  document.getElementById('fBkLink').value=p.bk?(p.bk.rawLink||p.bk.link):'';
+  document.getElementById('fBkLabel').value=p.bk?p.bk.label:'';
+  document.getElementById('fBkImg').value=p.bk?(p.bk.img||''):'';
+  previewQR();
+  document.getElementById('formTitle').textContent='장소 수정';
+  document.getElementById('saveBtn').textContent='수정 저장';
+  pickmap.setView([p.lat,p.lng],15); syncPin();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function delPlace(id){
+  if(!confirm('이 장소를 삭제할까요?')) return;
+  save(load().filter(x=>x.id!==id)); toast('삭제되었습니다'); renderTabs(); renderList();
+}
+
+let curView='all';
+function setView(v){
+  curView=v;
+  ['All','Mine','Hidden'].forEach(x=>document.getElementById('v'+x).classList.remove('on'));
+  document.getElementById('v'+v.charAt(0).toUpperCase()+v.slice(1)).classList.add('on');
+  renderTabs(); renderList();
+}
+
+/* 지역의 전체 장소(내장+직접등록) 통합 목록 */
+function allPlaces(rid){
+  const admins=load().filter(p=>p.region===rid);
+  const base=(BASE[rid]||[]).map(([n,c])=>({n,c,region:rid,base:true}));
+  return base.concat(admins.map(p=>({...p,base:false})));
+}
+let curCat='all';
+function viewFiltered(rid,ignoreCat){
+  let a=allPlaces(rid);
+  if(curView==='mine') a=a.filter(p=>!p.base);
+  else if(curView==='hidden') a=a.filter(p=>isHidden(rid,p.n));
+  else a=a.filter(p=>!isHidden(rid,p.n));
+  if(!ignoreCat && curCat!=='all') a=a.filter(p=>p.c===curCat);
+  return a;
+}
+function pickCat(c){ curCat=c; checked.clear(); renderTabs(); renderList(); }
+
+function renderTabs(){
+  const t=document.getElementById('tabs');
+  // 지역 탭: 카테고리 필터와 무관하게 지역 전체 개수 표시
+  const cntAll=rid=>viewFiltered(rid,true).length;
+  const total=REGIONS.reduce((s,r)=>s+cntAll(r.id),0);
+  t.innerHTML='<button class="tab'+(curTab==='all'?' on':'')+'" onclick="curTab=\'all\';checked.clear();renderTabs();renderList()">🌏 전체 지역<span class="n">'+total+'</span></button>';
+  REGIONS.forEach(r=>{
+    t.innerHTML+='<button class="tab'+(curTab===r.id?' on':'')+'" onclick="curTab=\''+r.id+'\';checked.clear();renderTabs();renderList()">'+r.name+'<span class="n">'+cntAll(r.id)+'</span></button>';
+  });
+  // 2단계: 카테고리 필터 (클릭 가능)
+  const rids=curTab==='all'?REGIONS.map(r=>r.id):[curTab];
+  const pool=rids.flatMap(rid=>viewFiltered(rid,true));
+  const cats=['food','night','spa','sight','stay'];
+  document.getElementById('statbar').innerHTML=
+    '<div class="stat'+(curCat==='all'?' on':'')+'" onclick="pickCat(\'all\')" style="cursor:pointer">'+
+    '<b style="color:var(--ink)">'+pool.length+'</b><span>📋 전체</span></div>'+
+    cats.map(c=>{
+      const n=pool.filter(x=>x.c===c).length;
+      return '<div class="stat'+(curCat===c?' on':'')+'" onclick="pickCat(\''+c+'\')" style="cursor:pointer">'+
+      '<b style="color:'+CAT_COLOR[c]+'">'+n+'</b><span>'+CAT_ICON[c]+' '+CAT_LABEL[c]+'</span></div>';
+    }).join('');
+}
+
+let checked=new Set();
+function ckey(p){ return p.region+'|'+p.n; }
+function toggleCheck(k,on){ on?checked.add(k):checked.delete(k); updateBulkBar(); }
+function checkAllVisible(on){
+  const rids=curTab==='all'?REGIONS.map(r=>r.id):[curTab];
+  rids.forEach(rid=>viewFiltered(rid).forEach(p=>{
+    const k=rid+'|'+p.n; on?checked.add(k):checked.delete(k);
+  }));
+  renderList();
+}
+function updateBulkBar(){
+  const bar=document.getElementById('bulkBar');
+  if(!bar) return;
+  const n=checked.size;
+  bar.style.display=n?'flex':'none';
+  const cnt=document.getElementById('bulkCnt');
+  if(cnt) cnt.textContent=n;
+}
+function bulkDelete(){
+  if(!checked.size) return;
+  const keys=[...checked];
+  const admins=load();
+  const adminKeys=[], baseKeys=[];
+  keys.forEach(k=>{
+    const [rid,name]=k.split('|');
+    const a=admins.find(x=>x.region===rid&&x.n===name);
+    (a?adminKeys:baseKeys).push(k);
+  });
+  const msg='선택한 '+keys.length+'곳을 처리합니다.\n\n'+
+    '· 직접 등록 '+adminKeys.length+'곳 → 완전 삭제\n'+
+    '· 내장 장소 '+baseKeys.length+'곳 → 사이트에서 숨김 (복구 가능)\n\n진행할까요?';
+  if(!confirm(msg)) return;
+  // 직접 등록분 삭제
+  if(adminKeys.length){
+    const del=new Set(adminKeys);
+    save(admins.filter(x=>!del.has(x.region+'|'+x.n)));
+  }
+  // 내장분 숨김
+  if(baseKeys.length){
+    const hid=loadHidden();
+    baseKeys.forEach(k=>{ if(!hid.includes(k)) hid.push(k); });
+    saveHidden(hid);
+  }
+  checked.clear();
+  renderTabs(); renderList();
+  toast(keys.length+'곳을 처리했습니다');
+}
+function bulkHideToggle(show){
+  if(!checked.size) return;
+  const hid=loadHidden();
+  [...checked].forEach(k=>{
+    const i=hid.indexOf(k);
+    if(show && i>=0) hid.splice(i,1);
+    else if(!show && i<0) hid.push(k);
+  });
+  saveHidden(hid);
+  checked.clear();
+  renderTabs(); renderList();
+  toast(show?'다시 표시했습니다':'숨겼습니다');
+}
+
+function renderList(){
+  const rids=curTab==='all'?REGIONS.map(r=>r.id):[curTab];
+  let rows=[];
+  rids.forEach(rid=>viewFiltered(rid).forEach(p=>rows.push({...p,region:rid})));
+  rows.sort((a,b)=>(a.base?1:0)-(b.base?1:0) || (b.ts||0)-(a.ts||0));
+
+  const el=document.getElementById('list');
+  const rgName=curTab==='all'?'전체 지역':(REGIONS.find(r=>r.id===curTab)||{}).name;
+  const catName=curCat==='all'?'전체':CAT_LABEL[curCat];
+  const hdr=document.getElementById('listHdr');
+  if(hdr) hdr.innerHTML='<b style="font-size:13.5px">'+rgName+' · '+catName+'</b>'+
+    '<span style="color:var(--sub);font-size:12px;margin-left:8px">'+rows.length+'곳</span>'+
+    (curCat!=='all'?'<button class="btn btn-line btn-sm" style="margin-left:auto" onclick="pickCat(\'all\')">카테고리 해제 ✕</button>':'');
+  if(!rows.length){
+    el.innerHTML='<div class="empty">'+(curView==='hidden'?'숨긴 장소가 없습니다.':curView==='mine'?'직접 등록한 장소가 없습니다.<br>왼쪽 폼에서 추가해보세요.':'표시할 장소가 없습니다.')+'</div>';
+    return;
+  }
+  const bks=loadBk();
+  el.innerHTML=rows.map(p=>{
+    const rg=REGIONS.find(r=>r.id===p.region);
+    const hid=isHidden(p.region,p.n);
+    const bk=p.bk||bks[p.region+'|'+p.n];
+    const esc=s=>String(s).replace(/'/g,"\\'");
+    let btns='';
+    if(p.base){
+      btns='<button class="btn '+(hid?'btn-green':'btn-red')+' btn-sm" onclick="toggleHide(\''+p.region+'\',\''+esc(p.n)+'\')">'+(hid?'다시 표시':'사이트에서 숨김')+'</button>'+
+           '<button class="btn btn-line btn-sm" onclick="goBooking(\''+p.region+'\',\''+esc(p.n)+'\')">예약 연결</button>';
+    } else {
+      btns='<button class="btn btn-line btn-sm" onclick="editPlace(\''+p.id+'\')">수정</button>'+
+           '<button class="btn btn-red btn-sm" onclick="delPlace(\''+p.id+'\')">삭제</button>';
+    }
+    const k=p.region+'|'+p.n;
+    return '<div class="item '+p.c+'" style="'+(hid?'opacity:.5;':'')+'display:flex;gap:10px;align-items:flex-start">'+
+      '<input type="checkbox" '+(checked.has(k)?'checked':'')+' onchange="toggleCheck(\''+esc(k)+'\',this.checked)" '+
+      'style="width:auto;flex:0 0 auto;margin-top:4px;transform:scale(1.15)">'+
+      '<div style="flex:1;min-width:0">'+
+      '<div class="item-top"><div class="item-name">'+p.n+
+        (p.base?'<span class="badge-src">내장</span>':'<span class="badge-src" style="border-color:var(--gold);color:var(--gold)">직접등록</span>')+
+        (bk?'<span class="badge-src" style="border-color:var(--c-spa);color:var(--c-spa)">예약</span>':'')+
+        (hid?'<span class="badge-src" style="border-color:var(--red);color:var(--red)">숨김</span>':'')+
+      '</div><span class="tagcat '+p.c+'">'+CAT_LABEL[p.c]+'</span></div>'+
+      '<div class="item-meta">'+(rg?rg.name:'')+(p.r?' · ★ '+p.r.toFixed(1):'')+(p.rc?' ('+p.rc.toLocaleString()+')':'')+(p.a?' · '+p.a:'')+'</div>'+
+      (p.tip?'<div class="item-tip">'+p.tip+'</div>':'')+
+      '<div class="item-btns">'+btns+'</div></div></div>';
+  }).join('');
+  updateBulkBar();
+}
+
+/* 내장 장소 → 예약 탭으로 이동 */
+function goBooking(rid,name){
+  setMode('bk');
+  document.getElementById('bRegion').value=rid;
+  fillBaseList();
+  document.getElementById('bPlace').value=name;
+  loadBaseBk();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function exportJSON(){
+  const community={};
+  ['tl_members','tl_users','tl_banned','tl_support','tl_notifs','tl_notif_read','tl_coupons','tl_chat','tl_meet','tl_news','tl_food','tl_partner','tl_gallery'].forEach(k=>community[k]=cS(k,null));
+  const pack={places:load(),bookings:loadBk(),contact:loadContact(),hidden:loadHidden(),community};
+  const blob=new Blob([JSON.stringify(pack,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='thaimap-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  a.click(); toast('백업 파일을 내려받았습니다');
+}
+function importJSON(inp){
+  const f=inp.files[0]; if(!f) return;
+  if(!/\.json$/i.test(f.name) && f.type && f.type.indexOf('json')<0){
+    if(!confirm('".json" 파일이 아닌 것 같습니다 ('+f.name+').\n그래도 열어볼까요?')){ inp.value=''; return; }
+  }
+  const rd=new FileReader();
+  rd.onload=e=>{
+    let txt=e.target.result;
+    if(typeof txt==='string') txt=txt.replace(/^\uFEFF/,'').trim();  // BOM/공백 제거
+    if(!txt){ alert('파일이 비어 있습니다.'); inp.value=''; return; }
+    let j;
+    try{ j=JSON.parse(txt); }
+    catch(err){
+      alert('JSON을 읽을 수 없습니다.\n\n원인: '+err.message+'\n\n파일 앞부분: '+txt.slice(0,60));
+      inp.value=''; return;
+    }
+    try{
+      let n=0;
+      if(Array.isArray(j)){
+        if(confirm('기존 데이터에 '+j.length+'건을 추가할까요?\n(취소 시 전체 교체)')) save(load().concat(j)); else save(j);
+        n=j.length;
+      } else if(j && typeof j==='object'){
+        if(j.places){ save(load().concat(j.places)); n=j.places.length; }
+        if(j.bookings) saveBk(j.bookings);
+        if(j.contact){ const s=_cache.tl_support||{}; s.defaultContact=j.contact; cSS('tl_support',s); svSupport(s); }
+        if(j.hidden) saveHidden(j.hidden);
+        if(j.community) for(const k in j.community){ if(j.community[k]!=null) cSS(k,j.community[k]); }
+      } else {
+        alert('인식할 수 없는 형식입니다. (배열 또는 객체가 아님)'); inp.value=''; return;
+      }
+      renderTabs(); renderList(); if(typeof renderBkList==='function') renderBkList();
+      toast(n?n+'곳을 불러왔습니다 ✅':'불러오기 완료');
+    }catch(err){ alert('불러오기 처리 중 오류: '+err.message); }
+    inp.value='';
+  };
+  rd.onerror=()=>{ alert('파일을 읽지 못했습니다. 다시 시도해주세요.'); inp.value=''; };
+  rd.readAsText(f);
+}
+
+
+
+
+/* ===== OSM 임포터 (독립 스코프) ===== */
+const OSMI=(function(){
+
+/* ===== 기존 등록 장소 (중복 대조용) ===== */
+const EXISTING={
+ bkk:[["롱로스 (RONGROS)",13.74425,100.49171],["디 아일랜드 방콕",13.76356,100.50034],["카쫀 (Kajohn) 남부요리",13.75598,100.50968],["더 식스 (THE SIXTH)",13.7457,100.49132],["옥타브 루프탑 바",13.7235,100.58054],["사나이 루프탑 바 (카오산)",13.76068,100.49782],["스타라이트 루프탑 바",13.72772,100.52365],["뷰 루프탑 방콕",13.74958,100.54066],["오닉스 (ONYX) — RCA",13.75197,100.575],["루트66 (Route66) — RCA",13.75148,100.57533],["레벨스 (Levels) — 수쿰빗",13.74413,100.55661],["슈가 클럽 (Sugar Club)",13.74301,100.55652],["더 클럽 카오산 (The Club)",13.75924,100.49684],["더 원 카오산 (The One)",13.75921,100.4969],["타완댕 저먼 브루어리",13.69689,100.5458],["보이드 클럽 (VOID) 🆕",13.75349,100.57361],["엘리시움 이머시브 클럽 🆕",13.75149,100.57271],["싱싱 시어터 (Sing Sing) 🆕",13.72825,100.5735],["빔 (BEAM) — 통로",13.7348,100.58313],["인새니티 (Insanity)",13.74517,100.55653],["어밴던드 맨션 🆕",13.73526,100.56005],["스피커박스 라이브하우스 🆕",13.74198,100.5856],["어보브 일레븐 루프탑",13.74566,100.55677],["어퍼 하우스 (Upper House) 🆕",13.72154,100.56617],["돕앤더티 (Dope & Dirty) 🆕",13.73231,100.58619],["404 클럽 낫파운드 🆕",13.73223,100.56629],["살론 (SALONE) 🆕",13.73188,100.58616],["하우스 오브 사보이 🆕",13.72571,100.56799],["G.O.T 방콕 (GOT Bangkok) 🆕",13.72217,100.56632],["바카라 (BACCARAT) 🆕",13.72118,100.56603],["트루스 오어 데어 (통로) 🆕",13.73132,100.58456],["살롱 키쿠 (Salon Kiku) 🆕",13.72634,100.57644],["무스타치 (Mustache)",13.72724,100.52503],["하바나 소셜 (Havana Social)",13.74559,100.55587],["티추카 루프탑 바",13.72224,100.58071],["타이타이 마사지 프롬퐁",13.73007,100.56942],["타이타이 마사지 아속",13.73558,100.56201],["로프트 타이 스파 (수쿰빗 38)",13.71713,100.57952],["타이타이 마사지 나나",13.74093,100.55306],["왓프라깨오 (에메랄드 사원)",13.75164,100.4927],["왓아룬 (새벽 사원)",13.74387,100.48844],["왓수탓",13.75104,100.50109],["왕궁 (그랜드 팰리스)",13.74986,100.49158],["그랑데 센터포인트 수쿰빗 55",13.7317388,100.5824466],["힐튼 수쿰빗 방콕",13.7285987,100.5690408],["S31 수쿰빗 호텔",13.7336415,100.5658592],["아카라 방콕",13.7558961,100.5412317],["더 그래비티크 호텔 카오산",13.7606805,100.4978192],["라위깐라야 웰니스 리조트",13.767825,100.5050334]],
+ pty:[["할란스 파타야",12.93294,100.89882],["스카이바 서머 클럽",12.94577,100.88862],["더 콜렉티브 파타야",12.94772,100.88476],["문 웨일 (Moon Whale)",12.93002,100.87799],["잘와 클럽 (JALWA)",12.92615,100.87243],["릴라 클럽 (Leela)",12.92519,100.8709],["더 스톤스 하우스",12.92721,100.87453],["클럽 인섬니아 (Insomnia)",12.92583,100.87151],["808 나이트클럽",12.92662,100.87337],["더 원 마사지",12.92701,100.87433],["실라돈 스파",12.96373,100.89052],["티트리 스파",12.94749,100.88548],["진리의 성전 (Sanctuary of Truth)",12.97287,100.88913],["미니 시암",12.95532,100.90891],["타이거 파크 파타야",12.87081,100.90275],["두짓타니 파타야",12.9505757,100.8852883],["하드록 호텔 파타야",12.9392432,100.8855926],["가든 클리프 리조트 & 스파",12.9698704,100.8866216],["생추어리 리조트 파타야",12.9095923,100.8578119]],
+ cnx:[["가든 투 테이블",18.78651,98.99043],["마담 리 란나 & 난양",18.78264,98.97812],["롯라문 (Rodlamun)",18.78963,98.98584],["어나더 월드",18.78421,98.99194],["어라이즈 루프탑 바 (님만)",18.7973,98.96943],["푸라비다 바 (원님만)",18.8004,98.96795],["카멜리아 카페 & 뮤직바",18.8009,98.96749],["수르 바 (Surr Bar)",18.79914,98.96877],["조 인 옐로우 (Zoe in Yellow)",18.79089,98.99049],["웜업 카페 (Warm Up Cafe)",18.79525,98.96551],["앤티크 마사지",18.77646,98.98831],["지라 스파 (Zira Spa)",18.79054,98.99291],["더 홈 마사지 & 스파",18.77966,98.99404],["드 레스트 스파 (님만)",18.79965,98.96717],["왓체디루앙",18.78697,98.98658],["왓프라싱",18.78853,98.98199],["왓팔랏 (Wat Pha Lad)",18.7994,98.93415],["왓우몽 (터널 사원)",18.78273,98.95211],["호텔 센사이 님만",18.7941766,98.9706385],["하우스 (House)",18.7876519,98.9811069],["U 님만 치앙마이",18.8006605,98.9680188],["G 님만 치앙마이",18.7952268,98.9677457],["아트 마이 갤러리 호텔",18.7991237,98.9688412],["더 치앙마이 올드타운 호텔",18.7858669,98.9787316]],
+ cri:[["홈짠 (Homchan)",19.90642,99.82769],["타완댕 마하손 치앙라이",19.88842,99.83289],["바랍 (Barrab)",19.90327,99.83251],["치윗 탐마다",19.92171,99.84507],["시아미스 스파",19.90427,99.82857],["타임 타이 마사지 (TYME)",19.92488,99.83893],["라차야 마사지",19.90352,99.8332],["왓롱쿤 (백색 사원)",19.82327,99.76271],["더 리버리 바이 까타타니",19.9174144,99.8269884],["르 메르디앙 치앙라이 리조트",19.9222353,99.8542009],["까띨리야 마운틴 리조트 & 스파",20.2099573,99.7936811]],
+ pai:[["투 시스터즈",19.36307,98.4516],["센트리코 (멕시칸)",19.3588,98.44365],["저크 스팟 (Jerk Spot)",19.35672,98.44359],["재즈 하우스",19.35967,98.44347],["트웬티투 스피크이지",19.35902,98.44078],["바이닐 스카이 라운지",19.35818,98.44442],["빠이 캐년",19.30614,98.45252],["빠이 빌리지 부티크 리조트",19.3585556,98.4448326],["리버리 시암 리조트",19.3486677,98.4421632],["더 오이아 빠이 리조트",19.3530373,98.4470995]],
+ kkc:[["깬 (I KAEN)",16.46389,102.82574],["엔 콘깬 (이자카야)",16.45273,102.82398],["CQK 훠궈 (센트럴 콘깬)",16.43263,102.82651],["깬깨우 라이브하우스 & 루프탑",16.43013,102.83224],["바비 바 (Bobby Bar)",16.4276,102.82304],["에덴 바 & 레스토랑",16.45744,102.82439],["업 바 (UP BAR)",16.43387,102.83563],["지라팟 건강 마사지",16.43444,102.80838],["아룬사바이 마사지 & 스파",16.44795,102.84148],["왓농왕 (프라 마하탓 깬나콘)",16.40815,102.83422],["콘깬 국립박물관",16.4462,102.83863],["븡깬나콘 호수",16.41469,102.8382],["애드립 콘깬",16.4299939,102.8321869],["풀만 콘깬 라자 오키드",16.4289672,102.8302799],["코사 호텔 콘깬",16.4294865,102.8321272]],
+ udn:[["모닝 하우스",17.40645,102.80208],["우드 하우스 칩숍",17.42163,102.80079],["굿 데이즈 카페",17.40407,102.8028],["DNA 펍 우돈",17.41891,102.76767],["에까마이 우돈타니 (Ekkamai)",17.40099,102.77325],["더 울버린 (The Wolverine)",17.40525,102.7956],["유 온천 & 스파 (YU Onsen)",17.39926,102.80615],["굿타임 스파 & 마사지",17.41683,102.79839],["치라 마사지 & 스파",17.41871,102.78529],["우돈타니 시티 박물관",17.41166,102.78184],["농프라짝 공원",17.41921,102.78039],["락므앙 사당 (시티 필라)",17.41341,102.78764],["호텔 모코 (MOCO)",17.4025718,102.8043998],["센타라 우돈",17.4065879,102.8005834],["더 빤나라이 호텔",17.4061119,102.8021357]],
+ brm:[["슬란차 바 & 레스토랑",14.99582,103.09682],["반차이남 레스토랑",14.98985,103.11958],["런던 스테이크 부리람",14.99828,103.10235],["스피드 1 뮤직홀",15.00026,103.10817],["GP 바 & 레스토랑",15.00281,103.11163],["릴리프 스파 & 마사지",15.00216,103.11049],["부리람 마사지",14.99448,103.09964],["릴리 헤어 스파 & 마사지",14.98894,103.10461],["파놈룽 역사공원",14.53194,102.94033],["모데나 바이 프레이저 부리람",14.9632083,103.0934991],["아마리 부리람 유나이티드",14.9675458,103.0935118],["크레스코 호텔 부리람",14.9716553,103.105454]]
+};
+
+
+/* ===== 지역 ===== */
+const REGIONS=[
+ {id:'bkk',name:'방콕',lat:13.744,lng:100.52},
+ {id:'pty',name:'파타야',lat:12.935,lng:100.885},
+ {id:'cnx',name:'치앙마이',lat:18.789,lng:98.98},
+ {id:'cri',name:'치앙라이',lat:19.885,lng:99.815},
+ {id:'pai',name:'빠이',lat:19.345,lng:98.447},
+ {id:'kkc',name:'콘깬',lat:16.437,lng:102.828},
+ {id:'udn',name:'우돈타니 (이싼)',lat:17.411,lng:102.793},
+ {id:'brm',name:'부리람',lat:14.85,lng:103.05}
+];
+
+/* ===== 카테고리 → OSM 태그 ===== */
+const CATS=[
+ {k:'food', lb:'🍜 맛집', q:'["amenity"~"^(restaurant|fast_food)$"]'},
+ {k:'night',lb:'🍸 유흥·나이트', q:'["amenity"~"^(bar|pub|nightclub)$"]'},
+ {k:'spa',  lb:'💆 마사지·스파', q:'["shop"~"^(massage|beauty)$"]'},
+ {k:'sight',lb:'🛕 관광지', q:'["tourism"~"^(attraction|museum|viewpoint)$"]'},
+ {k:'stay', lb:'🏨 숙소·호텔', q:'["tourism"~"^(hotel|hostel|guest_house|resort)$"]'},
+ {k:'cafe', lb:'☕ 카페', q:'["amenity"="cafe"]', map:'food'}
+];
+const CAT_KO={food:'맛집',night:'나이트',spa:'스파',sight:'관광',stay:'숙소'};
+
+const $=id=>document.getElementById(id);
+let picked={food:true,night:true,spa:false,sight:false,stay:false,cafe:false};
+let results=[];
+
+function toastI(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'),2200); }
+
+/* 초기화 */
+function initUI(){
+$('osm_region').innerHTML=REGIONS.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');
+$('osm_catGrid').innerHTML=CATS.map(c=>
+  '<button class="catbtn'+(picked[c.k]?' on':'')+'" data-c="'+(c.map||c.k)+'" data-k="'+c.k+'" onclick="OSMI.toggleCat(\''+c.k+'\',this)">'+c.lb+'</button>').join('');
+}
+function toggleCat(k,el){ picked[k]=!picked[k]; el.classList.toggle('on',picked[k]); }
+
+/* 거리 계산 (m) */
+function dist(a1,o1,a2,o2){
+  const R=6371000, t=Math.PI/180;
+  const dLa=(a2-a1)*t, dLo=(o2-o1)*t;
+  const x=Math.sin(dLa/2)**2+Math.cos(a1*t)*Math.cos(a2*t)*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+function isDup(rid,lat,lng,name){
+  const list=EXISTING[rid]||[];
+  for(const [n,la,lo] of list){
+    if(dist(lat,lng,la,lo)<90) return n;                 // 90m 이내 = 같은 장소로 간주
+    if(n.toLowerCase().includes(String(name).toLowerCase()) && String(name).length>4) return n;
+  }
+  return null;
+}
+
+/* ===== OSM 조회 ===== */
+async function fetchOSM(){
+  const sel=CATS.filter(c=>picked[c.k]);
+  if(!sel.length){ toastI('카테고리를 하나 이상 선택해주세요'); return; }
+  const rid=$('osm_region').value;
+  const rg=REGIONS.find(r=>r.id===rid);
+  const rad=parseInt($('osm_radius').value)*1000;
+  const limit=parseInt($('osm_limit').value);
+
+  const parts=sel.map(c=>'nwr'+c.q+'["name"](around:'+rad+','+rg.lat+','+rg.lng+');').join('\n  ');
+  const query='[out:json][timeout:60];\n(\n  '+parts+'\n);\nout tags center '+limit+';';
+
+  $('osm_goBtn').disabled=true;
+  $('osm_status').innerHTML='<span class="spin"></span>OpenStreetMap 조회 중… (10~30초 소요)';
+
+  const endpoints=[
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+  ];
+  let data=null, lastErr='';
+  for(const ep of endpoints){
+    try{
+      const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(query)});
+      if(!res.ok){ lastErr='HTTP '+res.status; continue; }
+      data=await res.json(); break;
+    }catch(e){ lastErr=e.message; }
+  }
+  $('osm_goBtn').disabled=false;
+
+  if(!data){
+    $('osm_status').innerHTML='<span style="color:var(--red)">조회 실패: '+lastErr+'</span><br>잠시 후 다시 시도하거나 반경·결과 수를 줄여보세요.';
+    return;
+  }
+
+  const catOf=tags=>{
+    const a=tags.amenity||'', s=tags.shop||'', t=tags.tourism||'';
+    if(['bar','pub','nightclub'].includes(a)) return 'night';
+    if(['massage','beauty'].includes(s)) return 'spa';
+    if(['hotel','hostel','guest_house','resort'].includes(t)) return 'stay';
+    if(['attraction','museum','viewpoint'].includes(t)) return 'sight';
+    return 'food';
+  };
+  // 진단: 실제 반환된 태그 확인
+  const _diag={total:(data.elements||[]).length, withTags:0, addrKeys:{}};
+  (data.elements||[]).forEach(e=>{
+    const t=e.tags||{};
+    if(Object.keys(t).length) _diag.withTags++;
+    Object.keys(t).filter(k=>k.startsWith('addr:')).forEach(k=>_diag.addrKeys[k]=(_diag.addrKeys[k]||0)+1);
+  });
+  console.log('[OSM 진단]', _diag, '샘플:', (data.elements||[])[0]);
+  window._osmRaw=data;
+
+  const seen=new Set();
+  results=(data.elements||[]).map(e=>{
+    const lat=e.lat??e.center?.lat, lng=e.lon??e.center?.lon, tg=e.tags||{};
+    if(!lat||!lng||!tg.name) return null;
+    const key=Math.round(lat*1e5)+','+Math.round(lng*1e5);
+    if(seen.has(key)) return null; seen.add(key);
+    const nameKo=tg['name:ko']||'';
+    const nameEn=tg['name:en']||'';
+    const A=k=>tg['addr:'+k]||'';
+    // 태국 OSM에서 쓰이는 모든 주소 관련 태그 수집
+    const road=[A('housenumber'),A('street')].filter(Boolean).join(' ');
+    const area=[A('subdistrict')||A('suburb')||A('quarter')||A('neighbourhood')||A('village'),
+                A('district')||A('city')||A('town')||A('county'),
+                A('province')||A('state')].filter(Boolean).join(', ');
+    let addr=[road,area].filter(Boolean).join(', ');
+    // 폴백 1: 통합 주소 태그
+    if(!addr) addr=tg['addr:full']||tg['address']||tg['addr']||'';
+    // 폴백 2: 도로명/장소 관련 대체 태그
+    if(!addr) addr=[tg['addr:place'],tg['addr:street'],tg['street']].filter(Boolean).join(' ');
+    // 폴백 3: 소속 지역
+    if(!addr) addr=tg['is_in']||tg['is_in:city']||tg['addr:city']||'';
+    // 폴백 4: 태국어 주소
+    if(!addr) addr=tg['addr:full:th']||tg['name:th']&&tg['addr:city:th']||'';
+    return {
+      osm:e.type+'/'+e.id, name:tg.name, nameEn, nameKo, cat:catOf(tg),
+      lat:+lat.toFixed(6), lng:+lng.toFixed(6), addr,
+      q:(nameEn||tg.name),
+      phone:tg.phone||tg['contact:phone']||'', web:tg.website||tg['contact:website']||'',
+      hours:tg.opening_hours||'',
+      dup:isDup(rid,lat,lng,tg.name),
+      sel:false, ko:nameKo||nameEn||''
+    };
+  }).filter(Boolean);
+
+  const rawN=results.length;
+  let noAddrN=0;
+  if(document.getElementById('osm_needAddr').checked){
+    noAddrN=results.filter(r=>!r.addr).length;
+    results=results.filter(r=>!!r.addr);
+  }
+  results.forEach(r=>{ r.sel=!r.dup; });
+  const dupN=results.filter(r=>r.dup).length;
+  $('osm_status').innerHTML='✅ <b style="color:var(--green)">'+results.length+'곳</b> 조회 완료'+
+    (noAddrN?' <span style="color:var(--sub)">(주소 없는 '+noAddrN+'곳 제외)</span>':'')+
+    (dupN?' · <span style="color:var(--red)">'+dupN+'곳 중복</span>':'')+
+    '<br><span style="font-size:11px;color:var(--sub)">서버 응답 '+_diag.total+'건 · 태그 포함 '+_diag.withTags+'건 · 주소태그 종류: '+
+      (Object.keys(_diag.addrKeys).length?Object.keys(_diag.addrKeys).map(k=>k.replace('addr:','')+'('+_diag.addrKeys[k]+')').join(', '):'없음')+'</span>'+
+    '<br><span style="font-size:11.5px">'+
+    (results.length?'한국어 이름을 채우고 필요한 곳만 체크하세요.'
+      :'조건에 맞는 결과가 없습니다. "주소 정보가 없는 곳은 제외" 체크를 해제하거나 반경을 넓혀보세요.')+
+    '</span>';
+  renderList();
+}
+
+/* ===== 목록 ===== */
+function visible(){
+  const q=$('osm_q').value.trim().toLowerCase();
+  const hd=$('osm_hideDup').checked;
+  return results.filter(r=>(!hd||!r.dup)&&(!q||r.name.toLowerCase().includes(q)||(r.ko||'').toLowerCase().includes(q)));
+}
+function renderList(){
+  const list=visible();
+  $('osm_totCnt').textContent=results.length;
+  $('osm_selCnt').textContent=results.filter(r=>r.sel).length;
+  const on=results.some(r=>r.sel);
+  $('osm_expBtn').disabled=!on; $('osm_copyBtn').disabled=!on;
+
+  if(!results.length){ $('osm_list').innerHTML='<div class="empty">왼쪽에서 조건을 선택하고<br><b>OSM에서 불러오기</b>를 눌러주세요 🗺</div>'; return; }
+  if(!list.length){ $('osm_list').innerHTML='<div class="empty">조건에 맞는 결과가 없습니다.</div>'; return; }
+
+  $('osm_list').innerHTML=list.map(r=>{
+    const i=results.indexOf(r);
+    return '<div class="item '+r.cat+(r.dup?' dup':'')+'">'+
+    '<input type="checkbox" '+(r.sel?'checked':'')+' onchange="OSMI.results['+i+'].sel=this.checked;OSMI.renderList()">'+
+    '<div style="flex:1;min-width:0">'+
+      '<div class="iname">'+escI(r.name)+
+        (r.nameKo?'<span class="pill ko">한국어명 있음</span>':'')+
+        (r.dup?'<span class="pill dup">중복: '+escI(r.dup.slice(0,14))+'</span>':'')+
+      '</div>'+
+      '<div class="imeta">'+CAT_KO[r.cat]+' · '+r.lat.toFixed(4)+', '+r.lng.toFixed(4)+
+        (r.addr?' · '+escI(r.addr):' · <span style="color:var(--red)">주소 정보 없음</span>')+(r.hours?' · ⏰ '+escI(r.hours.slice(0,28)):'')+
+        (r.phone?' · ☎ '+escI(r.phone):'')+'</div>'+
+      '<div class="korow">'+
+        '<input placeholder="한국어 이름 (선택)" value="'+escI(r.ko)+'" oninput="OSMI.results['+i+'].ko=this.value">'+
+        '<input placeholder="주소 (비어있으면 직접 입력)" value="'+escI(r.addr)+'" oninput="OSMI.results['+i+'].addr=this.value" style="flex:1.4">'+
+        '<select onchange="OSMI.results['+i+'].cat=this.value;OSMI.renderList()">'+
+          Object.keys(CAT_KO).map(k=>'<option value="'+k+'"'+(r.cat===k?' selected':'')+'>'+CAT_KO[k]+'</option>').join('')+
+        '</select>'+
+      '</div>'+
+    '</div></div>';
+  }).join('');
+}
+function escI(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/* 주소 없는 항목 → 좌표로 주소 역조회 (Nominatim, 1초 1건 제한 준수) */
+async function fillAddresses(){
+  const targets=results.filter(r=>!r.addr);
+  if(!targets.length){ toastI('주소가 비어있는 항목이 없습니다'); return; }
+  if(!confirm(targets.length+'곳의 주소를 좌표로 조회합니다.\n서버 정책상 1초에 1건씩 처리되어 약 '+targets.length+'초 걸립니다.\n진행할까요?')) return;
+  const btn=document.getElementById('osm_fillBtn');
+  let done=0, ok=0;
+  for(const r of targets){
+    btn.textContent='주소 조회 중… '+(++done)+'/'+targets.length;
+    try{
+      const u='https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+r.lat+'&lon='+r.lng+'&accept-language=en&zoom=18';
+      const res=await fetch(u,{headers:{'Accept':'application/json'}});
+      if(res.ok){
+        const j=await res.json();
+        const a=j.address||{};
+        const road=[a.house_number,a.road].filter(Boolean).join(' ');
+        const area=[a.suburb||a.neighbourhood||a.quarter, a.city_district||a.city||a.town||a.village].filter(Boolean).join(', ');
+        r.addr=[road,area].filter(Boolean).join(', ')||j.display_name||'';
+        if(r.addr) ok++;
+      }
+    }catch(e){}
+    await new Promise(s=>setTimeout(s,1100)); // Nominatim 이용약관: 초당 1건
+  }
+  btn.textContent='📍 주소 자동 채우기';
+  renderList();
+  toastI(ok+'곳 주소를 채웠습니다');
+}
+function selectAll(v){
+  const vis=visible();
+  vis.forEach(r=>r.sel=v);
+  renderList();
+  toastI(v?vis.length+'곳 선택':'선택 해제');
+}
+
+/* ===== 내보내기 ===== */
+function buildJSON(){
+  const rid=$('osm_region').value;
+  const sel=results.filter(r=>r.sel);
+  const places=sel.map(r=>({
+    id:'osm'+Date.now()+Math.floor(Math.random()*1e4),
+    region:rid, c:r.cat,
+    z:zoneOf(rid,r.lat,r.lng),
+    n:(r.ko||r.name).trim(),
+    lat:r.lat, lng:r.lng, r:0, rc:0,
+    a:r.addr||'',
+    q:(r.q||r.name||'').trim(),
+    tip:[r.ko&&r.ko!==r.name?'원어명: '+r.name:'', r.hours?'영업시간 '+r.hours:'', r.phone?'☎ '+r.phone:'', 'OSM '+r.osm].filter(Boolean).join(' · '),
+    pid:'', admin:true, ts:Date.now()
+  }));
+  return {places, bookings:{}, contact:null, hidden:[]};
+}
+function exportJSON(){
+  const pack=buildJSON();
+  if(!pack.places.length){ toastI('선택된 항목이 없습니다'); return; }
+  const blob=new Blob([JSON.stringify(pack,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='osm-import-'+$('osm_region').value+'-'+new Date().toISOString().slice(0,10)+'.json';
+  a.click();
+  toastI(pack.places.length+'곳을 JSON으로 저장했습니다 📥');
+}
+async function copyJSON(){
+  const pack=buildJSON();
+  if(!pack.places.length){ toastI('선택된 항목이 없습니다'); return; }
+  try{
+    await navigator.clipboard.writeText(JSON.stringify(pack,null,2));
+    toastI('클립보드에 복사되었습니다 📋');
+  }catch(e){ toastI('복사 실패 — JSON 내보내기를 사용해주세요'); }
+}
+
+return {fetchOSM,toggleCat,renderList,selectAll,exportJSON,copyJSON,fillAddresses,
+  get results(){return results;}, init:()=>{initUI();}};
+})();
+
+</script>
+</body>
+</html>
