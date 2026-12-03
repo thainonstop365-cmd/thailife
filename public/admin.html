@@ -17,7 +17,7 @@
 :root{
   --bg:#101e30; --panel:#182a44; --panel2:#132339; --line:#2e4a6a;
   --ink:#dfe9f6; --sub:#93accb; --gold:#f5b545; --red:#f06079; --green:#3fcf93;
-  --c-food:#f58a48; --c-night:#ef62ab; --c-spa:#3fcf93; --c-sight:#f5b545; --c-stay:#5f9ff0;
+  --c-food:#f58a48; --c-cafe:#c99a6b; --c-night:#ef62ab; --c-spa:#3fcf93; --c-sight:#f5b545; --c-stay:#5f9ff0;
 }
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--ink);font-family:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;padding-bottom:60px}
@@ -74,7 +74,7 @@ textarea{resize:vertical;min-height:76px;line-height:1.6}
 .item{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-top:9px;border-left:4px solid var(--line)}
 .item.food{border-left-color:var(--c-food)}.item.night{border-left-color:var(--c-night)}
 .item.spa{border-left-color:var(--c-spa)}.item.sight{border-left-color:var(--c-sight)}
-.item.stay{border-left-color:var(--c-stay)}
+.item.stay{border-left-color:var(--c-stay)}.item.cafe{border-left-color:var(--c-cafe)}
 .item-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .item-name{font-weight:800;font-size:14.5px;line-height:1.35}
 .item-name .new{color:var(--green);font-size:11px;margin-left:5px}
@@ -84,7 +84,7 @@ textarea{resize:vertical;min-height:76px;line-height:1.6}
 .tagcat{flex:0 0 auto;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;color:#122036}
 .tagcat.food{background:var(--c-food)}.tagcat.night{background:var(--c-night)}
 .tagcat.spa{background:var(--c-spa)}.tagcat.sight{background:var(--c-sight)}
-.tagcat.stay{background:var(--c-stay)}
+.tagcat.stay{background:var(--c-stay)}.tagcat.cafe{background:var(--c-cafe)}
 .badge-src{font-size:10px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--sub);margin-left:6px}
 .empty{color:var(--sub);font-size:13px;text-align:center;padding:34px 10px;line-height:1.7}
 
@@ -131,6 +131,7 @@ body{background:
 .catbtn[data-c=spa].on{background:rgba(63,207,147,.16);color:var(--c-spa)}
 .catbtn[data-c=sight].on{background:rgba(245,181,69,.16);color:var(--c-sight)}
 .catbtn[data-c=stay].on{background:rgba(95,159,240,.16);color:var(--c-stay)}
+.catbtn[data-c=cafe].on{background:rgba(201,154,107,.18);color:var(--c-cafe)}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid var(--line);border-top-color:var(--gold);
   border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -262,6 +263,7 @@ body{background:
     <label>카테고리 <span class="req">*</span></label>
     <select id="fCat">
       <option value="food">🍜 맛집</option>
+      <option value="cafe">☕ 카페</option>
       <option value="night">🍸 유흥·나이트</option>
       <option value="spa">💆 마사지·스파</option>
       <option value="sight">🛕 관광지</option>
@@ -363,6 +365,7 @@ body{background:
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
       <button class="btn btn-line btn-sm" onclick="checkAllVisible(true)">☑ 전체 선택</button>
       <button class="btn btn-line btn-sm" onclick="checkAllVisible(false)">☐ 선택 해제</button>
+      <button class="btn btn-gold btn-sm" id="osmRecheckBtn" onclick="OSMI.recheck()" style="margin-left:auto">🧹 OSM 등록 장소 폐업 점검</button>
     </div>
     <div id="bulkBar" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;background:var(--panel2);
       border:1px solid var(--gold);border-radius:11px;padding:10px 13px;margin-bottom:12px">
@@ -414,8 +417,20 @@ body{background:
       <option value="25">25km — 전체</option>
     </select>
 
-    <label>카테고리 (복수 선택)</label>
+    <label>정보 최신 기준 <span style="font-weight:500;color:var(--sub)">(폐업 가게 걸러내기)</span></label>
+    <select id="osm_fresh">
+      <option value="1">최근 1년 안에 확인·수정된 곳만</option>
+      <option value="2">최근 2년 안에 확인·수정된 곳만</option>
+      <option value="3" selected>최근 3년 안에 확인·수정된 곳만 (권장)</option>
+      <option value="5">최근 5년 안에 확인·수정된 곳만</option>
+      <option value="0">전체 (오래된 정보 포함 · 폐업 많음)</option>
+    </select>
+    <div style="color:var(--sub);font-size:11px;line-height:1.6;margin-top:4px">OSM은 자원봉사 지도라 <b style="color:var(--gold)">폐업한 가게가 지워지지 않고 남아 있는 경우</b>가 많습니다. 오래 손대지 않은 정보일수록 폐업 가능성이 높아 기본으로 제외합니다.</div>
+
+    <label style="display:flex;align-items:center;gap:8px">카테고리 (복수 선택)
+      <button type="button" class="btn btn-line btn-sm" id="osm_allCatBtn" onclick="OSMI.toggleAllCats()" style="margin-left:auto;padding:4px 10px;font-size:11.5px">전체 선택</button></label>
     <div class="catgrid" id="osm_catGrid"></div>
+    <div style="color:var(--sub);font-size:11px;line-height:1.6;margin-top:4px">여러 카테고리를 고르면 카테고리별로 차례대로 불러와 한 목록에 모읍니다.</div>
 
     <label style="margin-top:14px;display:flex;align-items:center;gap:7px;color:var(--ink);font-size:12.5px">
       <input type="checkbox" id="osm_needAddr" style="width:auto;transform:scale(1.1)">
@@ -423,11 +438,11 @@ body{background:
     </label>
     <div style="color:var(--sub);font-size:11px;line-height:1.6;margin-top:4px">OSM은 주소 태그가 없는 장소가 많습니다. <b style="color:var(--gold)">해제한 뒤 목록에서 "📍 주소 자동 채우기"</b>를 쓰면 좌표로 주소를 조회해 채워줍니다.</div>
 
-    <label>최대 결과 수</label>
+    <label>카테고리당 최대 결과 수</label>
     <select id="osm_limit">
-      <option value="60">60개</option>
-      <option value="120" selected>120개</option>
-      <option value="250">250개</option>
+      <option value="60">카테고리마다 60개</option>
+      <option value="120" selected>카테고리마다 120개</option>
+      <option value="250">카테고리마다 250개</option>
     </select>
 
     <div style="margin-top:16px">
@@ -437,7 +452,7 @@ body{background:
 
     <div class="note">
       <b style="color:var(--gold)">💡 사용 순서</b><br>
-      ① 조회 → ② 원하는 곳 체크 → ③ 한국어 이름 입력 → ④ JSON 내보내기 → ⑤ 관리자 페이지에서 "JSON 불러오기"<br><br>
+      ① 카테고리 선택(전체 선택 가능) → ② 불러오기 → ③ 뺄 곳만 체크 해제 → ④ "선택한 곳 바로 등록"<br>한국어 이름은 비워 둬도 되고, 등록한 뒤 지도 관리에서 고칠 수 있습니다.<br><br>
       <b>이미 등록된 곳</b>은 좌표로 자동 대조해 <span style="color:var(--red)">중복</span> 표시되고 기본 선택에서 제외됩니다.<br><br>
       <b style="color:var(--gold)">📍 주소가 비어있는 경우</b><br>
       OSM은 주소 태그가 없는 장소가 많습니다. 목록의 주소 칸에 직접 입력하시면 그대로 저장됩니다.
@@ -448,7 +463,7 @@ body{background:
   <!-- 우: 결과 -->
   <div class="box">
     <h3>2. 선별 & 한국어 이름</h3>
-    <p class="hint">체크한 항목만 내보내집니다. 한국어 이름을 비워두면 원래 이름이 그대로 사용됩니다.</p>
+    <p class="hint">체크한 항목만 등록됩니다. 한국어 이름을 비워두면 원래 이름이 그대로 사용됩니다.</p>
 
     <div class="toolbar">
       <input type="search" id="osm_q" placeholder="🔍 이름 검색" oninput="OSMI.renderList()">
@@ -464,9 +479,21 @@ body{background:
 
     <div id="osm_list"><div class="empty">왼쪽에서 조건을 선택하고<br><b>OSM에서 불러오기</b>를 눌러주세요 🗺</div></div>
 
-    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
-      <button class="btn btn-green" id="osm_expBtn" onclick="OSMI.exportJSON()" disabled>📥 선택 항목 JSON 내보내기</button>
-      <button class="btn btn-line" onclick="OSMI.copyJSON()" id="osm_copyBtn" disabled>클립보드 복사</button>
+    <div style="background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:13px;margin-top:14px">
+      <b style="font-size:13.5px">3. 사이트에 바로 등록</b>
+      <label style="margin:9px 0 0;display:flex;align-items:center;gap:7px;color:var(--ink);font-size:12.5px">
+        <input type="checkbox" id="osm_regFill" checked style="width:auto;transform:scale(1.1)">
+        <span>등록하기 전에 <b>비어 있는 주소를 자동으로 채우기</b> <span style="color:var(--sub)">(1곳에 약 1초)</span></span>
+      </label>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-gold" id="osm_regBtn" onclick="OSMI.registerNow()" disabled style="padding:12px 18px">✅ 선택한 0곳 바로 등록</button>
+        <span id="osm_regMsg" style="font-size:12px;color:var(--sub)"></span>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+      <span style="font-size:11.5px;color:var(--sub)">파일로 받아 두려면:</span>
+      <button class="btn btn-line btn-sm" id="osm_expBtn" onclick="OSMI.exportJSON()" disabled>📥 선택 항목 JSON 내보내기</button>
+      <button class="btn btn-line btn-sm" onclick="OSMI.copyJSON()" id="osm_copyBtn" disabled>클립보드 복사</button>
     </div>
   </div>
 </div>
@@ -555,9 +582,9 @@ const REGIONS=[
  {id:'udn',name:'우돈타니 (이싼)',center:[17.411,102.793],zoom:12},
  {id:'brm',name:'부리람',center:[14.85,103.05],zoom:10}
 ];
-const CAT_LABEL={food:'맛집',night:'나이트',spa:'스파',sight:'관광',stay:'숙소'};
-const CAT_ICON={food:'🍜',night:'🍸',spa:'💆',sight:'🛕',stay:'🏨'};
-const CAT_COLOR={food:'#f58a48',night:'#ef62ab',spa:'#3fcf93',sight:'#f5b545',stay:'#5f9ff0'};
+const CAT_LABEL={food:'맛집',cafe:'카페',night:'나이트',spa:'스파',sight:'관광',stay:'숙소'};
+const CAT_ICON={food:'🍜',cafe:'☕',night:'🍸',spa:'💆',sight:'🛕',stay:'🏨'};
+const CAT_COLOR={food:'#f58a48',cafe:'#c99a6b',night:'#ef62ab',spa:'#3fcf93',sight:'#f5b545',stay:'#5f9ff0'};
 const KEY='thaimap_admin_places';
 const BKKEY='thaimap_bookings';      // 내장 장소용 예약 매핑
 const CTKEY='thaimap_default_contact'; // 기본 연락처
@@ -2452,7 +2479,7 @@ function renderTabs(){
   // 2단계: 카테고리 필터 (클릭 가능)
   const rids=curTab==='all'?REGIONS.map(r=>r.id):[curTab];
   const pool=rids.flatMap(rid=>viewFiltered(rid,true));
-  const cats=['food','night','spa','sight','stay'];
+  const cats=['food','cafe','night','spa','sight','stay'];
   document.getElementById('statbar').innerHTML=
     '<div class="stat'+(curCat==='all'?' on':'')+'" onclick="pickCat(\'all\')" style="cursor:pointer">'+
     '<b style="color:var(--ink)">'+pool.length+'</b><span>📋 전체</span></div>'+
@@ -2592,6 +2619,21 @@ function exportJSON(){
   a.download='thaimap-backup-'+new Date().toISOString().slice(0,10)+'.json';
   a.click(); toast('백업 파일을 내려받았습니다');
 }
+/* 불러올 때 이미 있는 장소는 건너뜀 (같은 번호, 같은 OSM 장소, 또는 이름과 좌표가 같은 곳) */
+function placeKeys(p){
+  const k=[]; if(p.id!=null) k.push('id:'+p.id);
+  const m=String(p.tip||'').match(/OSM (node|way|relation)\/(\d+)/); if(m) k.push('osm:'+m[1]+'/'+m[2]);
+  if(p.n&&p.lat&&p.lng) k.push('at:'+String(p.n).trim().toLowerCase()+'@'+(+p.lat).toFixed(5)+','+(+p.lng).toFixed(5));
+  return k;
+}
+function mergePlaces(cur,inc){
+  const have=new Set(); cur.forEach(p=>placeKeys(p).forEach(k=>have.add(k)));
+  const add=[]; let skipped=0;
+  (inc||[]).forEach(p=>{ if(!p||typeof p!=='object') return; const ks=placeKeys(p);
+    if(ks.some(k=>have.has(k))){ skipped++; return; }
+    ks.forEach(k=>have.add(k)); add.push(p); });
+  return {list:cur.concat(add),added:add.length,skipped};
+}
 function importJSON(inp){
   const f=inp.files[0]; if(!f) return;
   if(!/\.json$/i.test(f.name) && f.type && f.type.indexOf('json')<0){
@@ -2609,12 +2651,12 @@ function importJSON(inp){
       inp.value=''; return;
     }
     try{
-      let n=0;
+      let n=0, skip=0;
       if(Array.isArray(j)){
-        if(confirm('기존 데이터에 '+j.length+'건을 추가할까요?\n(취소 시 전체 교체)')) save(load().concat(j)); else save(j);
-        n=j.length;
+        if(confirm('기존 데이터에 '+j.length+'건을 추가할까요?\n(취소 시 전체 교체)')){ const mg=mergePlaces(load(),j); save(mg.list); n=mg.added; skip=mg.skipped; }
+        else { const mg=mergePlaces([],j); save(mg.list); n=mg.added; skip=mg.skipped; }
       } else if(j && typeof j==='object'){
-        if(j.places){ save(load().concat(j.places)); n=j.places.length; }
+        if(j.places){ const mg=mergePlaces(load(),j.places); save(mg.list); n=mg.added; skip=mg.skipped; }
         if(j.bookings) saveBk(j.bookings);
         if(j.contact){ const s=_cache.tl_support||{}; s.defaultContact=j.contact; cSS('tl_support',s); svSupport(s); }
         if(j.hidden) saveHidden(j.hidden);
@@ -2623,7 +2665,8 @@ function importJSON(inp){
         alert('인식할 수 없는 형식입니다. (배열 또는 객체가 아님)'); inp.value=''; return;
       }
       renderTabs(); renderList(); if(typeof renderBkList==='function') renderBkList();
-      toast(n?n+'곳을 불러왔습니다 ✅':'불러오기 완료');
+      toast((n?n+'곳을 불러왔습니다 ✅':'불러오기 완료')+(skip?' · 이미 있는 '+skip+'곳은 건너뜀':''));
+      if(skip&&!n) alert('불러올 새 장소가 없습니다.\n파일의 '+skip+'곳은 모두 이미 등록되어 있습니다.');
     }catch(err){ alert('불러오기 처리 중 오류: '+err.message); }
     inp.value='';
   };
@@ -2669,13 +2712,13 @@ const CATS=[
  {k:'spa',  lb:'💆 마사지·스파', q:'["shop"~"^(massage|beauty)$"]'},
  {k:'sight',lb:'🛕 관광지', q:'["tourism"~"^(attraction|museum|viewpoint)$"]'},
  {k:'stay', lb:'🏨 숙소·호텔', q:'["tourism"~"^(hotel|hostel|guest_house|resort)$"]'},
- {k:'cafe', lb:'☕ 카페', q:'["amenity"="cafe"]', map:'food'}
+ {k:'cafe', lb:'☕ 카페', q:'["amenity"="cafe"]'}
 ];
-const CAT_KO={food:'맛집',night:'나이트',spa:'스파',sight:'관광',stay:'숙소'};
+const CAT_KO={food:'맛집',cafe:'카페',night:'나이트',spa:'스파',sight:'관광',stay:'숙소'};
 
 const $=id=>document.getElementById(id);
 let picked={food:true,night:true,spa:false,sight:false,stay:false,cafe:false};
-let results=[];
+let results=[], fetchedRid='', busy=false, stopFlag=false;
 
 function toastI(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'),2200); }
 
@@ -2685,7 +2728,14 @@ $('osm_region').innerHTML=REGIONS.map(r=>'<option value="'+r.id+'">'+r.name+'</o
 $('osm_catGrid').innerHTML=CATS.map(c=>
   '<button class="catbtn'+(picked[c.k]?' on':'')+'" data-c="'+(c.map||c.k)+'" data-k="'+c.k+'" onclick="OSMI.toggleCat(\''+c.k+'\',this)">'+c.lb+'</button>').join('');
 }
-function toggleCat(k,el){ picked[k]=!picked[k]; el.classList.toggle('on',picked[k]); }
+function syncAllCatBtn(){ const b=$('osm_allCatBtn'); if(b) b.textContent=CATS.every(c=>picked[c.k])?'전체 해제':'전체 선택'; }
+function toggleCat(k,el){ picked[k]=!picked[k]; el.classList.toggle('on',picked[k]); syncAllCatBtn(); }
+function toggleAllCats(){
+  const on=!CATS.every(c=>picked[c.k]);
+  CATS.forEach(c=>{ picked[c.k]=on; });
+  document.querySelectorAll('#osm_catGrid .catbtn').forEach(b=>b.classList.toggle('on',on));
+  syncAllCatBtn();
+}
 
 /* 거리 계산 (m) */
 function dist(a1,o1,a2,o2){
@@ -2703,6 +2753,66 @@ function isDup(rid,lat,lng,name){
   return null;
 }
 
+/* ===== 공개 OSM 서버 호출 (응답이 빠른 순서. 한 곳이 느리거나 막히면 자동으로 다음 서버) ===== */
+const ENDPOINTS=[
+  ['아시아 서버','https://ovp.dresel.systems/api-as/interpreter'],
+  ['유럽 서버','https://overpass.private.coffee/api/interpreter'],
+  ['본 서버','https://overpass-api.de/api/interpreter'],
+  ['예비 서버','https://maps.vk.com/osm/tools/overpass/api/interpreter']
+];
+const PER=25000;   // 서버 한 곳당 최대 대기 시간
+let epStart=0;      // 여러 번 이어서 부를 때, 방금 응답한 서버부터 시도 (죽은 서버를 매번 기다리지 않도록)
+async function overpass(query,show){
+  const t0=Date.now(); let cur='';
+  const tell=()=>{ if(show) show(cur+' ('+Math.round((Date.now()-t0)/1000)+'초)'); };
+  const tick=setInterval(tell,1000);
+  let data=null, err='';
+  for(let k=0;k<ENDPOINTS.length&&!data;k++){
+    const i=(epStart+k)%ENDPOINTS.length;
+    cur=ENDPOINTS[i][0]+' '+(k+1)+'/'+ENDPOINTS.length; tell();
+    const ac=new AbortController(); const to=setTimeout(()=>ac.abort(),PER);
+    try{
+      const res=await fetch(ENDPOINTS[i][1],{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(query),signal:ac.signal});
+      if(!res.ok){ err=ENDPOINTS[i][0]+' 응답 오류('+res.status+')'; continue; }
+      const j=await res.json();
+      if(j&&Array.isArray(j.elements)){ data=j; epStart=i; } else err=ENDPOINTS[i][0]+' 응답 형식 오류';
+    }catch(e){ err=ENDPOINTS[i][0]+(e.name==='AbortError'?' 응답 없음('+(PER/1000)+'초 초과)':' 연결 실패'); }
+    finally{ clearTimeout(to); }
+  }
+  clearInterval(tick);
+  return {data,err};
+}
+
+/* ===== 폐업 판별 도우미 ===== */
+// OSM 태그에 폐업·휴업 표시가 있으면 그 이유를 돌려줌 (없으면 빈 글자)
+function closedReason(tg){
+  tg=tg||{};
+  if(Object.keys(tg).some(k=>/^(disused|abandoned|was|closed|removed|demolished|razed|destroyed)(:|$)/.test(k)&&tg[k]!=='no')) return '폐업 표시';
+  const oh=String(tg.opening_hours||'').trim().toLowerCase();
+  if(oh==='closed'||oh==='off') return '영업 안 함 표시';
+  const memo=[tg.name,tg.note,tg.description,tg.fixme,tg.FIXME].filter(Boolean).join(' ');
+  if(/(permanently\s*closed|closed\s*(down|permanently|for good)|\(closed\)|out of business|no longer (exists|here|open)|ปิดกิจการ|ปิดถาวร|폐업)/i.test(memo)) return '폐업 메모';
+  return '';
+}
+// 마지막으로 확인·수정된 날짜 (현장 확인 날짜 태그가 있으면 그것을 우선)
+function lastSeen(e){
+  const tg=e.tags||{};
+  const c=[tg.check_date,tg['survey:date'],tg['check_date:opening_hours'],(e.timestamp||'').slice(0,10)].filter(d=>/^\d{4}-\d{2}/.test(d||'')).sort();
+  return c.length?c[c.length-1]:'';
+}
+const ymOf=d=>d?d.slice(0,7).replace('-','.'):'';
+const yearsAgo=d=>d?(Date.now()-new Date(d.length===7?d+'-01':d).getTime())/(365.25*864e5):99;
+const gmapUrl=(name,lat,lng)=>'https://www.google.com/maps/search/'+encodeURIComponent(name)+'/@'+lat+','+lng+',18z';
+// 이미 사이트에 등록한 장소인지 (OSM 번호 또는 아주 가까운 같은 이름)
+function regDup(osmId,lat,lng,name){
+  const nm=String(name||'').toLowerCase();
+  for(const p of (typeof PLACES!=='undefined'&&PLACES)||[]){
+    if(osmId&&osmIdOf(p)===osmId) return p.n;      // 번호가 정확히 같은 경우만 (node/1 과 node/101 을 혼동하지 않도록)
+    if(p.lat&&p.lng&&dist(lat,lng,p.lat,p.lng)<40&&(String(p.q||'').toLowerCase()===nm||String(p.n||'').toLowerCase()===nm)) return p.n;
+  }
+  return null;
+}
+
 /* ===== OSM 조회 ===== */
 async function fetchOSM(){
   const sel=CATS.filter(c=>picked[c.k]);
@@ -2712,43 +2822,33 @@ async function fetchOSM(){
   const rad=parseInt($('osm_radius').value)*1000;
   const limit=parseInt($('osm_limit').value);
 
-  const parts=sel.map(c=>'nwr'+c.q+'["name"](around:'+rad+','+rg.lat+','+rg.lng+');').join('\n  ');
-  const query='[out:json][timeout:25];\n(\n  '+parts+'\n);\nout tags center '+limit+';';
+  const fresh=parseInt($('osm_fresh').value)||0;
+  const since=fresh?new Date(Date.now()-fresh*365.25*864e5).toISOString().slice(0,19)+'Z':'';
+  const newer=since?'(newer:"'+since+'")':'';
+  // 서버는 오래된 번호(=옛날에 등록된 곳)부터 돌려주므로, 넉넉히 받아 온 뒤 최신 순으로 골라냄
+  const fetchN=Math.min(limit*3,750);
 
-  // 공개 OSM 서버 목록: 응답이 빠른 순서. 한 곳이 느리거나 막히면 자동으로 다음 서버로 넘어감
-  const endpoints=[
-    ['아시아 서버','https://ovp.dresel.systems/api-as/interpreter'],
-    ['유럽 서버','https://overpass.private.coffee/api/interpreter'],
-    ['본 서버','https://overpass-api.de/api/interpreter'],
-    ['예비 서버','https://maps.vk.com/osm/tools/overpass/api/interpreter']
-  ];
-  const PER=25000;   // 서버 한 곳당 최대 대기 시간
-  $('osm_goBtn').disabled=true;
-  const t0=Date.now(); let curName='';
-  const showWait=()=>{ $('osm_status').innerHTML='<span class="spin"></span>OpenStreetMap 조회 중… '+curName+' ('+Math.round((Date.now()-t0)/1000)+'초)'; };
-  const tick=setInterval(showWait,1000);
-  let data=null, lastErr='';
-  for(let i=0;i<endpoints.length&&!data;i++){
-    curName=endpoints[i][0]+' '+(i+1)+'/'+endpoints.length; showWait();
-    const ac=new AbortController(); const to=setTimeout(()=>ac.abort(),PER);
-    try{
-      const res=await fetch(endpoints[i][1],{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(query),signal:ac.signal});
-      if(!res.ok){ lastErr=endpoints[i][0]+' 응답 오류('+res.status+')'; continue; }
-      const j=await res.json();
-      if(j&&Array.isArray(j.elements)) data=j; else lastErr=endpoints[i][0]+' 응답 형식 오류';
-    }catch(e){ lastErr=endpoints[i][0]+(e.name==='AbortError'?' 응답 없음('+(PER/1000)+'초 초과)':' 연결 실패'); }
-    finally{ clearTimeout(to); }
+  // 카테고리마다 따로 불러와 하나로 모음 (한 카테고리가 실패해도 나머지는 계속)
+  $('osm_goBtn').disabled=true; epStart=0;
+  const all=[], failed=[]; let lastErr='';
+  for(let ci=0;ci<sel.length;ci++){
+    const c=sel[ci];
+    const query='[out:json][timeout:25];\n(\n  nwr'+c.q+'["name"]'+newer+'(around:'+rad+','+rg.lat+','+rg.lng+');\n);\nout meta center '+fetchN+';';
+    const got=await overpass(query,msg=>{ $('osm_status').innerHTML='<span class="spin"></span>OpenStreetMap 조회 중… '+(sel.length>1?'<b>'+c.lb+'</b> ('+(ci+1)+'/'+sel.length+') · ':'')+msg; });
+    if(got.data) got.data.elements.forEach(e=>all.push(e)); else { failed.push(c.lb); lastErr=got.err; }
   }
-  clearInterval(tick);
   $('osm_goBtn').disabled=false;
+  const data={elements:all};
+  fetchedRid=rid;
 
-  if(!data){
-    $('osm_status').innerHTML='<span style="color:var(--red)">조회 실패: 공개 OSM 서버 '+endpoints.length+'곳이 모두 응답하지 않았습니다. (마지막: '+lastErr+')</span><br>공개 서버가 혼잡한 시간일 수 있습니다. 몇 분 뒤 다시 시도하거나 반경·결과 수를 줄여보세요.';
+  if(failed.length===sel.length){
+    $('osm_status').innerHTML='<span style="color:var(--red)">조회 실패: 공개 OSM 서버 '+ENDPOINTS.length+'곳이 모두 응답하지 않았습니다. (마지막: '+lastErr+')</span><br>공개 서버가 혼잡한 시간일 수 있습니다. 몇 분 뒤 다시 시도하거나 반경·결과 수를 줄여보세요.';
     return;
   }
 
   const catOf=tags=>{
     const a=tags.amenity||'', s=tags.shop||'', t=tags.tourism||'';
+    if(a==='cafe') return 'cafe';
     if(['bar','pub','nightclub'].includes(a)) return 'night';
     if(['massage','beauty'].includes(s)) return 'spa';
     if(['hotel','hostel','guest_house','resort'].includes(t)) return 'stay';
@@ -2765,10 +2865,12 @@ async function fetchOSM(){
   console.log('[OSM 진단]', _diag, '샘플:', (data.elements||[])[0]);
   window._osmRaw=data;
 
-  const seen=new Set();
+  const seen=new Set(), seenId=new Set(); let closedN=0;
   results=(data.elements||[]).map(e=>{
     const lat=e.lat??e.center?.lat, lng=e.lon??e.center?.lon, tg=e.tags||{};
     if(!lat||!lng||!tg.name) return null;
+    const eid=e.type+'/'+e.id; if(seenId.has(eid)) return null; seenId.add(eid);   // 여러 카테고리에 걸친 같은 장소는 한 번만
+    if(closedReason(tg)){ closedN++; return null; }      // 폐업·휴업 표시가 있는 곳은 제외
     const key=Math.round(lat*1e5)+','+Math.round(lng*1e5);
     if(seen.has(key)) return null; seen.add(key);
     const nameKo=tg['name:ko']||'';
@@ -2794,10 +2896,15 @@ async function fetchOSM(){
       q:(nameEn||tg.name),
       phone:tg.phone||tg['contact:phone']||'', web:tg.website||tg['contact:website']||'',
       hours:tg.opening_hours||'',
-      dup:isDup(rid,lat,lng,tg.name),
+      dup:isDup(rid,lat,lng,tg.name)||regDup(e.type+'/'+e.id,lat,lng,tg.name),
+      seen:lastSeen(e), rich:(tg.phone||tg['contact:phone']?1:0)+(tg.website||tg['contact:website']?1:0)+(tg.opening_hours?1:0),
       sel:false, ko:nameKo||nameEn||''
     };
   }).filter(Boolean);
+  // 최근에 확인된 곳부터 (같으면 전화·홈페이지·영업시간 정보가 많은 곳부터) 정렬한 뒤 요청한 개수만 남김
+  results.sort((x,y)=>(y.seen||'').localeCompare(x.seen||'')||y.rich-x.rich);
+  const fetchedN=results.length, perCat={};
+  results=results.filter(r=>{ perCat[r.cat]=(perCat[r.cat]||0)+1; return perCat[r.cat]<=limit; });   // 카테고리마다 최신 순으로 limit 개
 
   const rawN=results.length;
   let noAddrN=0;
@@ -2807,14 +2914,19 @@ async function fetchOSM(){
   }
   results.forEach(r=>{ r.sel=!r.dup; });
   const dupN=results.filter(r=>r.dup).length;
+  const cnt={}; results.forEach(r=>{ cnt[r.cat]=(cnt[r.cat]||0)+1; });
   $('osm_status').innerHTML='✅ <b style="color:var(--green)">'+results.length+'곳</b> 조회 완료'+
+    (Object.keys(cnt).length>1?' <span style="color:var(--sub)">('+Object.keys(cnt).map(k=>CAT_KO[k]+' '+cnt[k]).join(' · ')+')</span>':'')+
+    (failed.length?'<br><span style="color:var(--red)">⚠ 불러오지 못한 카테고리: '+failed.join(', ')+' — 이 카테고리만 골라 다시 시도해주세요.</span>':'')+
     (noAddrN?' <span style="color:var(--sub)">(주소 없는 '+noAddrN+'곳 제외)</span>':'')+
+    (closedN?' · <span style="color:var(--sub)">폐업 표시 '+closedN+'곳 제외</span>':'')+
+    (fresh?' · <span style="color:var(--sub)">최근 '+fresh+'년 안에 확인된 곳만</span>':' · <span style="color:var(--red)">오래된 정보 포함</span>')+
     (dupN?' · <span style="color:var(--red)">'+dupN+'곳 중복</span>':'')+
     '<br><span style="font-size:11px;color:var(--sub)">서버 응답 '+_diag.total+'건 · 태그 포함 '+_diag.withTags+'건 · 주소태그 종류: '+
       (Object.keys(_diag.addrKeys).length?Object.keys(_diag.addrKeys).map(k=>k.replace('addr:','')+'('+_diag.addrKeys[k]+')').join(', '):'없음')+'</span>'+
     '<br><span style="font-size:11.5px">'+
-    (results.length?'한국어 이름을 채우고 필요한 곳만 체크하세요.'
-      :'조건에 맞는 결과가 없습니다. "주소 정보가 없는 곳은 제외" 체크를 해제하거나 반경을 넓혀보세요.')+
+    (results.length?'최근에 확인된 곳부터 보여 줍니다. 그래도 폐업했을 수 있으니 <b>"구글맵 확인"</b>으로 한 번 보고 체크하세요.'
+      :'조건에 맞는 결과가 없습니다. "정보 최신 기준"을 넓히거나, "주소 정보가 없는 곳은 제외" 체크를 해제하거나, 반경을 넓혀보세요.')+
     '</span>';
   renderList();
 }
@@ -2831,6 +2943,7 @@ function renderList(){
   $('osm_selCnt').textContent=results.filter(r=>r.sel).length;
   const on=results.some(r=>r.sel);
   $('osm_expBtn').disabled=!on; $('osm_copyBtn').disabled=!on;
+  const rb=$('osm_regBtn'); if(rb&&!busy){ const n=results.filter(r=>r.sel&&!r.dup).length; rb.disabled=!n; rb.textContent='✅ 선택한 '+n+'곳 바로 등록'; }
 
   if(!results.length){ $('osm_list').innerHTML='<div class="empty">왼쪽에서 조건을 선택하고<br><b>OSM에서 불러오기</b>를 눌러주세요 🗺</div>'; return; }
   if(!list.length){ $('osm_list').innerHTML='<div class="empty">조건에 맞는 결과가 없습니다.</div>'; return; }
@@ -2843,6 +2956,8 @@ function renderList(){
       '<div class="iname">'+escI(r.name)+
         (r.nameKo?'<span class="pill ko">한국어명 있음</span>':'')+
         (r.dup?'<span class="pill dup">중복: '+escI(r.dup.slice(0,14))+'</span>':'')+
+        (r.seen?'<span class="pill" style="background:'+(yearsAgo(r.seen)>3?'rgba(214,69,69,.18);color:var(--red)':yearsAgo(r.seen)>1.5?'rgba(201,162,39,.18);color:var(--gold)':'rgba(46,160,90,.18);color:var(--green)')+'" title="OSM에서 마지막으로 확인·수정된 때">🕒 '+ymOf(r.seen)+' 확인</span>':'')+
+        ' <a href="'+gmapUrl(r.q||r.name,r.lat,r.lng)+'" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:var(--gold);white-space:nowrap">🔎 구글맵 확인</a>'+
       '</div>'+
       '<div class="imeta">'+CAT_KO[r.cat]+' · '+r.lat.toFixed(4)+', '+r.lng.toFixed(4)+
         (r.addr?' · '+escI(r.addr):' · <span style="color:var(--red)">주소 정보 없음</span>')+(r.hours?' · ⏰ '+escI(r.hours.slice(0,28)):'')+
@@ -2859,14 +2974,11 @@ function renderList(){
 }
 function escI(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 /* 주소 없는 항목 → 좌표로 주소 역조회 (Nominatim, 1초 1건 제한 준수) */
-async function fillAddresses(){
-  const targets=results.filter(r=>!r.addr);
-  if(!targets.length){ toastI('주소가 비어있는 항목이 없습니다'); return; }
-  if(!confirm(targets.length+'곳의 주소를 좌표로 조회합니다.\n서버 정책상 1초에 1건씩 처리되어 약 '+targets.length+'초 걸립니다.\n진행할까요?')) return;
-  const btn=document.getElementById('osm_fillBtn');
+async function fillFor(targets,onProgress){
   let done=0, ok=0;
   for(const r of targets){
-    btn.textContent='주소 조회 중… '+(++done)+'/'+targets.length;
+    if(stopFlag) break;
+    onProgress(++done,targets.length);
     try{
       const u='https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+r.lat+'&lon='+r.lng+'&accept-language=en&zoom=18';
       const res=await fetch(u,{headers:{'Accept':'application/json'}});
@@ -2879,11 +2991,61 @@ async function fillAddresses(){
         if(r.addr) ok++;
       }
     }catch(e){}
-    await new Promise(s=>setTimeout(s,1100)); // Nominatim 이용약관: 초당 1건
+    if(done<targets.length) await new Promise(s=>setTimeout(s,FILL_GAP)); // Nominatim 이용약관: 초당 1건
   }
+  return ok;
+}
+let FILL_GAP=1100;
+const etaText=n=>{ const sec=Math.round(n*FILL_GAP/1000); return sec<90?'약 '+sec+'초':'약 '+Math.round(sec/60)+'분'; };
+async function fillAddresses(){
+  if(busy) return;
+  const targets=results.filter(r=>!r.addr);
+  if(!targets.length){ toastI('주소가 비어있는 항목이 없습니다'); return; }
+  if(!confirm(targets.length+'곳의 주소를 좌표로 조회합니다.\n서버 정책상 1초에 1건씩 처리되어 '+etaText(targets.length)+' 걸립니다.\n진행할까요?')) return;
+  const btn=document.getElementById('osm_fillBtn');
+  busy=true; stopFlag=false;
+  const ok=await fillFor(targets,(d,t)=>{ btn.textContent='주소 조회 중… '+d+'/'+t; });
+  busy=false;
   btn.textContent='📍 주소 자동 채우기';
   renderList();
   toastI(ok+'곳 주소를 채웠습니다');
+}
+
+/* ===== 선택한 곳을 사이트에 바로 등록 (필요하면 주소를 먼저 채움) ===== */
+async function registerNow(){
+  const rb=$('osm_regBtn'), msg=$('osm_regMsg');
+  if(busy){ stopFlag=true; rb.disabled=true; rb.textContent='멈추는 중…'; return; }     // 진행 중에 누르면 중지
+  const sel=results.filter(r=>r.sel&&!r.dup);
+  if(!sel.length){ toastI('선택된 항목이 없습니다'); return; }
+  const need=$('osm_regFill').checked?sel.filter(r=>!r.addr):[];
+  if(!confirm('선택한 '+sel.length+'곳을 사이트 지도에 바로 등록합니다.'+
+     (need.length?'\n\n먼저 주소가 비어 있는 '+need.length+'곳의 주소를 채웁니다. ('+etaText(need.length)+' 걸리며, 그동안 이 창을 닫지 마세요)':'')+'\n\n진행할까요?')) return;
+  busy=true; stopFlag=false; $('osm_goBtn').disabled=true;
+  if(need.length){
+    rb.disabled=false; rb.textContent='⏹ 중지 (등록하지 않고 멈춤)';
+    const ok=await fillFor(need,(d,t)=>{ msg.innerHTML='<span class="spin"></span>주소 채우는 중… '+d+' / '+t+' (남은 시간 '+etaText(t-d)+')'; });
+    if(stopFlag){
+      busy=false; $('osm_goBtn').disabled=false; msg.textContent='중지했습니다. 등록하지 않았고, 지금까지 채운 주소 '+ok+'곳은 목록에 남아 있습니다.';
+      renderList(); return;
+    }
+  }
+  rb.disabled=true; rb.textContent='등록 중…';
+  const pack=buildJSON(sel);
+  let mg;
+  try{
+    mg=mergePlaces(load(),pack.places);
+    await TL.setSetting('map_places',mg.list);       // 서버 저장이 끝난 것을 확인한 뒤에만 "등록했습니다"라고 알림
+    PLACES=mg.list;
+  }
+  catch(e){ busy=false; $('osm_goBtn').disabled=false; msg.innerHTML='<span style="color:var(--red)">등록 실패: '+escI(e.message)+'</span>'; renderList(); return; }
+  try{ alog('OSM 장소 등록',(REGIONS.find(r=>r.id===fetchedRid)||{}).name||'',mg.added+'곳'); }catch(e){}
+  sel.forEach(r=>{ r.dup='방금 등록함'; r.sel=false; });
+  busy=false; $('osm_goBtn').disabled=false;
+  const noAddr=pack.places.filter(p=>!p.a).length;
+  msg.innerHTML='✅ <b style="color:var(--green)">'+mg.added+'곳</b>을 등록했습니다.'+(mg.skipped?' 이미 등록돼 있던 '+mg.skipped+'곳은 건너뛰었습니다.':'')+(noAddr?' (주소 없는 곳 '+noAddr+'곳)':'')+' 사이트 지도에 바로 보입니다.';
+  toast(mg.added+'곳을 등록했습니다 ✅');
+  try{ window.renderTabs(); window.renderList(); }catch(e){}
+  renderList();
 }
 function selectAll(v){
   const vis=visible();
@@ -2893,11 +3055,11 @@ function selectAll(v){
 }
 
 /* ===== 내보내기 ===== */
-function buildJSON(){
-  const rid=$('osm_region').value;
-  const sel=results.filter(r=>r.sel);
+function buildJSON(list){
+  const rid=fetchedRid||$('osm_region').value;     // 조회한 뒤 지역 선택을 바꿔도 조회했던 지역으로 저장
+  const sel=list||results.filter(r=>r.sel);
   const places=sel.map(r=>({
-    id:'osm'+Date.now()+Math.floor(Math.random()*1e4),
+    id:'osm-'+String(r.osm).replace('/','-'),          // OSM 번호 기반: 한꺼번에 수백 곳을 만들어도 번호가 겹치지 않음
     region:rid, c:r.cat,
     z:zoneOf(rid,r.lat,r.lng),
     n:(r.ko||r.name).trim(),
@@ -2905,7 +3067,7 @@ function buildJSON(){
     a:r.addr||'',
     q:(r.q||r.name||'').trim(),
     tip:[r.ko&&r.ko!==r.name?'원어명: '+r.name:'', r.hours?'영업시간 '+r.hours:'', r.phone?'☎ '+r.phone:'', 'OSM '+r.osm].filter(Boolean).join(' · '),
-    pid:'', admin:true, ts:Date.now()
+    pid:'', admin:true, ts:Date.now(), od:r.seen||''
   }));
   return {places, bookings:{}, contact:null, hidden:[]};
 }
@@ -2928,7 +3090,101 @@ async function copyJSON(){
   }catch(e){ toastI('복사 실패 — JSON 내보내기를 사용해주세요'); }
 }
 
-return {fetchOSM,toggleCat,renderList,selectAll,exportJSON,copyJSON,fillAddresses,
+/* ===== 이미 등록한 OSM 장소 폐업 점검 ===== */
+let chk=[], cafeFix=[];
+function osmIdOf(p){ const m=String(p.tip||'').match(/OSM (node|way|relation)\/(\d+)/); return m?m[1]+'/'+m[2]:''; }
+function chkModal(html){
+  let md=document.getElementById('osmChkModal');
+  if(!md){
+    md=document.createElement('div'); md.id='osmChkModal';
+    md.style.cssText='position:fixed;inset:0;background:rgba(10,14,20,.74);z-index:3000;display:none;align-items:flex-start;justify-content:center;padding:26px 12px;overflow-y:auto';
+    md.onclick=e=>{ if(e.target===md) md.style.display='none'; };
+    md.innerHTML='<div id="osmChkBody" class="box" style="max-width:760px;width:100%;margin:0 auto"></div>';
+    document.body.appendChild(md);
+  }
+  document.getElementById('osmChkBody').innerHTML=html; md.style.display='flex';
+}
+function closeChk(){ const md=document.getElementById('osmChkModal'); if(md) md.style.display='none'; }
+async function recheck(){
+  const targets=(PLACES||[]).map(p=>({p,oid:osmIdOf(p)})).filter(x=>x.oid);
+  const head='<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h3 style="margin:0;flex:1">🧹 OSM 등록 장소 폐업 점검</h3><button class="btn btn-line btn-sm" onclick="OSMI.closeChk()">닫기 ✕</button></div>';
+  if(!targets.length){ chkModal(head+'<div class="empty">OSM 임포터로 등록한 장소가 없습니다.<br><span style="font-size:12px">직접 등록한 장소와 내장 장소는 이 점검 대상이 아닙니다.</span></div>'); return; }
+  chkModal(head+'<div id="osmChkWait" style="padding:26px;text-align:center;color:var(--sub)"><span class="spin"></span>'+targets.length+'곳을 OpenStreetMap 최신 자료와 대조하는 중…</div>');
+  const found={}; let failed='';
+  for(let i=0;i<targets.length;i+=250){
+    const part=targets.slice(i,i+250), by={node:[],way:[],relation:[]};
+    part.forEach(x=>{ const [t,id]=x.oid.split('/'); if(!by[t].includes(id)) by[t].push(id); });
+    const q='[out:json][timeout:25];\n(\n'+Object.keys(by).filter(t=>by[t].length).map(t=>'  '+t+'(id:'+by[t].join(',')+');').join('\n')+'\n);\nout meta center;';
+    const got=await overpass(q,msg=>{ const w=document.getElementById('osmChkWait'); if(w) w.innerHTML='<span class="spin"></span>'+Math.min(i+250,targets.length)+' / '+targets.length+'곳 대조 중… '+msg; });
+    if(!got.data){ failed=got.err; break; }
+    got.data.elements.forEach(e=>{ found[e.type+'/'+e.id]=e; });
+  }
+  if(failed){ chkModal(head+'<div class="empty" style="color:var(--red)">점검 실패: OSM 서버가 응답하지 않았습니다. ('+escI(failed)+')<br><span style="font-size:12px;color:var(--sub)">아무것도 바꾸지 않았습니다. 몇 분 뒤 다시 시도해주세요.</span></div>'); return; }
+  // 서버가 한 곳도 돌려주지 않으면 "전부 폐업"이 아니라 자료를 못 받은 것으로 봄
+  if(targets.length>=3&&!Object.keys(found).length){ chkModal(head+'<div class="empty" style="color:var(--red)">점검 서버가 자료를 돌려주지 않았습니다.<br><span style="font-size:12px;color:var(--sub)">아무것도 바꾸지 않았습니다. 잠시 후 다시 시도해주세요.</span></div>'); return; }
+  // 예전에 '맛집'으로 들어간 카페 찾기 (OSM 에서는 카페로 분류된 곳)
+  cafeFix=targets.filter(x=>x.p.c==='food'&&found[x.oid]&&(found[x.oid].tags||{}).amenity==='cafe').map(x=>x.p.id);
+  const firstOf={};
+  chk=targets.map(x=>{
+    const e=found[x.oid]; let lv='ok', why='', seen='';
+    if(firstOf[x.oid]){ return {id:x.p.id,n:x.p.n,q:x.p.q||x.p.n,lat:x.p.lat,lng:x.p.lng,lv:'dup',why:'같은 장소가 한 번 더 등록되어 있음 (이 항목은 겹친 쪽)',seen:e?lastSeen(e):'',sel:true}; }
+    firstOf[x.oid]=true;
+    if(!e){ lv='bad'; why='OSM에서 삭제됨 (폐업 가능성 높음)'; }
+    else{
+      seen=lastSeen(e); const tg=e.tags||{}, cr=closedReason(tg);
+      if(cr){ lv='bad'; why='OSM에 '+cr+'가 있음'; }
+      else if(!(tg.amenity||tg.shop||tg.tourism||tg.leisure||tg.craft||tg.office)){ lv='bad'; why='OSM에서 가게 정보가 지워짐'; }
+      else if(yearsAgo(seen)>3){ lv='old'; why=Math.floor(yearsAgo(seen))+'년 넘게 확인되지 않음 (직접 확인 필요)'; }
+    }
+    return {id:x.p.id,n:x.p.n,q:x.p.q||x.p.n,lat:x.p.lat,lng:x.p.lng,lv,why,seen,sel:lv==='bad'};
+  });
+  renderChk();
+}
+function renderChk(){
+  const bad=chk.filter(c=>c.lv==='bad'), old=chk.filter(c=>c.lv==='old'), dup=chk.filter(c=>c.lv==='dup'), ok=chk.filter(c=>c.lv==='ok'), selN=chk.filter(c=>c.sel).length;
+  const row=c=>{ const i=chk.indexOf(c);
+    return '<div class="item" style="padding:9px 11px;display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:auto;margin-top:3px" '+(c.sel?'checked':'')+' onchange="OSMI.chkSel('+i+',this.checked)">'+
+    '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:13px">'+escI(c.n)+' <a href="'+gmapUrl(c.q,c.lat,c.lng)+'" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:var(--gold);white-space:nowrap">🔎 구글맵 확인</a></div>'+
+    '<div style="font-size:11.5px;color:var(--sub);margin-top:2px">'+escI(c.why)+(c.seen?' · 마지막 확인 '+ymOf(c.seen):'')+'</div></div></div>'; };
+  const sec=(t,list,empty)=>'<div style="font-size:13px;font-weight:800;margin:16px 0 7px">'+t+' <span style="color:var(--sub);font-weight:500">'+list.length+'곳</span></div>'+(list.length?list.map(row).join(''):'<div style="color:var(--sub);font-size:12px">'+empty+'</div>');
+  chkModal('<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h3 style="margin:0;flex:1">🧹 OSM 등록 장소 폐업 점검</h3><button class="btn btn-line btn-sm" onclick="OSMI.closeChk()">닫기 ✕</button></div>'+
+    '<p class="hint">OSM 임포터로 등록한 <b>'+chk.length+'곳</b>을 OpenStreetMap 최신 자료와 대조했습니다. 문제없는 곳 <b style="color:var(--green)">'+ok.length+'곳</b>. OSM에 폐업이 반영되지 않은 가게는 여기서도 잡히지 않으니, 의심되는 곳은 "구글맵 확인"으로 봐 주세요.</p>'+
+    (cafeFix.length?'<div id="cafeFixBox" style="background:var(--panel2);border:1px solid var(--c-cafe);border-radius:11px;padding:11px 13px;margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:200px;font-size:12.5px"><b>☕ 카페인데 "맛집"으로 들어가 있는 곳 '+cafeFix.length+'곳</b><div style="color:var(--sub);font-size:11.5px;margin-top:2px">카페 카테고리가 생기기 전에 불러온 장소입니다. 옮기면 지도에서 "카페"로 보입니다.</div></div><button class="btn btn-gold btn-sm" id="cafeFixBtn" onclick="OSMI.fixCafes()">☕ 카페 카테고리로 옮기기</button></div>':'')+
+    sec('<span style="color:var(--ink)">🔁 중복 등록된 곳</span>',dup,'없습니다.')+
+    sec('<span style="color:var(--red)">🔴 폐업으로 보이는 곳</span>',bad,'없습니다.')+
+    sec('<span style="color:var(--gold)">🟡 오래 확인되지 않은 곳</span>',old,'없습니다.')+
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)">'+
+      '<button class="btn btn-red" id="osmChkDel" '+(selN?'':'disabled')+' onclick="OSMI.chkDelete()">🗑 선택한 '+selN+'곳 삭제</button>'+
+      '<button class="btn btn-line btn-sm" onclick="OSMI.chkAll(\'old\',true)">🟡 오래된 곳 전체 선택</button>'+
+      '<button class="btn btn-line btn-sm" onclick="OSMI.chkAll(\'\',false)">선택 해제</button>'+
+      '<span style="color:var(--sub);font-size:11.5px">삭제하면 사이트 지도에서 바로 사라집니다.</span></div>');
+}
+function chkSel(i,v){
+  if(!chk[i]) return; chk[i].sel=v;                       // 목록이 길 수 있어 전체를 다시 그리지 않고 버튼만 갱신
+  const n=chk.filter(c=>c.sel).length, b=document.getElementById('osmChkDel');
+  if(b){ b.disabled=!n; b.textContent='🗑 선택한 '+n+'곳 삭제'; }
+}
+function fixCafes(){
+  const ids=new Set(cafeFix); if(!ids.size) return;
+  save(load().map(p=>ids.has(p.id)?Object.assign({},p,{c:'cafe'}):p));
+  try{ alog('카페 재분류','',ids.size+'곳'); }catch(e){}
+  toast(ids.size+'곳을 카페 카테고리로 옮겼습니다 ☕'); cafeFix=[];
+  try{ window.renderTabs(); window.renderList(); }catch(e){}
+  renderChk();
+}
+function chkAll(lv,v){ chk.forEach(c=>{ if(!lv||c.lv===lv) c.sel=v; }); renderChk(); }
+function chkDelete(){
+  const ids=new Set(chk.filter(c=>c.sel).map(c=>c.id)); if(!ids.size) return;
+  if(!confirm('선택한 '+ids.size+'곳을 삭제할까요? 사이트 지도에서 바로 사라집니다.')) return;
+  save(load().filter(p=>!ids.has(p.id)));
+  try{ alog('OSM 장소 정리','',ids.size+'곳 삭제'); }catch(e){}
+  chk=chk.filter(c=>!ids.has(c.id));
+  toast(ids.size+'곳을 삭제했습니다'); try{ window.renderTabs(); window.renderList(); }catch(e){}
+  renderChk();
+}
+
+return {fetchOSM,toggleCat,renderList,selectAll,exportJSON,copyJSON,fillAddresses,recheck,closeChk,chkSel,chkAll,chkDelete,fixCafes,registerNow,toggleAllCats,
+  set fillGap(v){FILL_GAP=v;},
   get results(){return results;}, init:()=>{initUI();}};
 })();
 
