@@ -828,6 +828,7 @@ async function refreshAll(){
   _cache.tl_banned=await TL.getSetting('banned',[]);
   _cache.tl_support=await TL.getSetting('support',{});
   try{ _cache.tl_chatlock=(await TL.chatLock())||{}; }catch(e){ _cache.tl_chatlock={}; }
+  try{ _cache.tl_chatauto=await TL.chatAuto(); }catch(e){ _cache.tl_chatauto=null; }
   try{ _cache.tl_bancats=await TL.getSetting('ban_cats',null); }catch(e){ _cache.tl_bancats=null; }
   updateAuthUI();
   }
@@ -899,16 +900,39 @@ function findBanned(t){ const m=banM(), h=m.find(t); return (h&&(h.custom||m.blo
 function maskBanned(t){ return banM().mask(t); }
 
 async function loadChat(scroll){
-  try{ _chatCache=await TL.chatList(); renderChat(scroll); }catch(e){ console.error(e); }
+  try{ _chatCache=await TL.chatList(); renderChat(scroll); chatAutoTick(); }catch(e){ console.error(e); }
+}
+/* ----- 채팅 자동 삭제 (관리자 설정) -----
+   기한이 지난 메시지는 화면에서 바로 감추고, 서버에서도 지우도록 요청합니다. */
+let _autoCleanAt=0, _chatExpN=0;
+function chatAutoExpired(m, cut, cfg){
+  if(!cut) return false;
+  if(m.notice && cfg.keepNotice) return false;
+  return new Date(m.created_at).getTime() < cut;
+}
+function chatAutoLabel(cfg){
+  const m=cfg.minutes, t = m%1440===0 ? (m/1440)+'일' : (m%60===0 ? (m/60)+'시간' : m+'분');
+  return cfg.mode==='old' ? '올린 지 '+t+'이 지난 메시지는 자동으로 지워집니다' : '이 채팅방은 '+t+'마다 자동으로 비워집니다';
+}
+async function chatAutoTick(){
+  const cfg=_cache.tl_chatauto; if(!cfg||!cfg.on) return;
+  const cut=TL.chatAutoCutoff(cfg); if(!cut) return;
+  if(!_chatCache.some(m=>chatAutoExpired(m,cut,cfg))) return;
+  if(Date.now()-_autoCleanAt<120000) return;          // 서버 요청은 2분에 한 번까지만
+  _autoCleanAt=Date.now();
+  try{ const r=await TL.chatAutoClean(cfg); if(r&&r.n){ _chatCache=await TL.chatList(); renderChat(false); } }catch(e){}
 }
 function renderChat(scroll){
   const me=getNick();
-  const a=_chatCache.filter(m=>!isBlocked(m.nick));
+  const auto=_cache.tl_chatauto, cut=(auto&&auto.on)?TL.chatAutoCutoff(auto):0;
+  _chatExpN=cut?_chatCache.filter(m=>chatAutoExpired(m,cut,auto)).length:0;
+  const a=_chatCache.filter(m=>!isBlocked(m.nick)&&!chatAutoExpired(m,cut,auto));
   const b=$('chatBody'); if(!b) return;
   const notices=a.filter(m=>m.notice);
   const pin=notices.length?notices[notices.length-1]:null;
   let html='';
   if(pin) html+='<div class="pinned">📢 '+esc(pin.text)+'</div>';
+  if(auto&&auto.on) html+='<div class="sysmsg" id="chatAutoNote">🧹 '+chatAutoLabel(auto)+'</div>';
   if(!a.length){
     html+='<div class="sysmsg">아직 메시지가 없습니다.<br>첫 인사를 남겨보세요! 🙌</div>';
   } else {
@@ -1632,6 +1656,11 @@ function startApp(){ (async function(){
     try{ TL.onSettings(async()=>{ await refreshAll(); renderChat(false); }); }catch(e){}
     window.addEventListener('tl:auth',async()=>{ await refreshAll(); await go(cur); });
     setInterval(()=>{ if(document.hidden) return; syncMemberDM(); },30000);
+    // 자동 삭제가 켜져 있으면 1분마다 기한 지난 메시지를 화면에서 정리
+    setInterval(()=>{ if(document.hidden) return; const c=_cache.tl_chatauto; if(!c||!c.on) return;
+      const cut=TL.chatAutoCutoff(c), n=cut?_chatCache.filter(m=>chatAutoExpired(m,cut,c)).length:0;
+      if(n!==_chatExpN) renderChat(false);            // 새로 기한이 지난 메시지가 생겼을 때만 다시 그림 (입력 중인 답글 보호)
+      chatAutoTick(); },60000);
   }catch(e){
     console.error(e);
     const m=document.getElementById('main');

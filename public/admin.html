@@ -121,6 +121,40 @@ body{background:
   radial-gradient(760px 420px at 55% 108%, rgba(95,159,240,.06), transparent 60%),
   var(--bg)}
 
+/* ===== 구역 나누기: 설정 묶음마다 띠 제목 + 굵은 테두리로 확실히 구분 ===== */
+:root{ --line2:#4a70a0; --band:#213c60; }
+.sect{--tone:var(--gold);border:2px solid var(--line2);border-radius:14px;background:var(--panel2);padding:0 15px 15px;margin-top:20px;overflow:hidden;box-shadow:0 3px 0 rgba(0,0,0,.22)}
+.sect>.sect-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 -15px 14px;padding:11px 15px;background:var(--band);
+  border-bottom:2px solid var(--line2);border-left:6px solid var(--tone)}
+.sect-h .no{flex:0 0 auto;min-width:25px;height:25px;padding:0 6px;border-radius:7px;background:var(--tone);color:#122036;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center}
+.sect-h b{font-size:14.5px;font-weight:900;color:var(--ink)}
+.sect-h small{color:var(--sub);font-size:11.5px;font-weight:500}
+.sect.t-red{--tone:var(--red)} .sect.t-green{--tone:var(--green)} .sect.t-blue{--tone:#5f9ff0} .sect.t-pink{--tone:#ef62ab} .sect.t-gray{--tone:#93accb} .sect.t-orange{--tone:#f58a48}
+.sect label:first-of-type{margin-top:0}
+.sect-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-top:20px;align-items:start}
+.sect-row>.sect{margin-top:0}
+.sect .subline{margin:14px -15px;border:0;border-top:1.5px dashed var(--line2)}
+/* 화면 제목: 아래에 굵은 선 */
+#commBody>h3:first-child{font-size:18px;padding-bottom:11px;margin-bottom:10px!important;border-bottom:2px solid var(--line2)}
+/* 커뮤니티 관리의 메뉴 줄: 내용과 선으로 분리 */
+#commWrap>.tabs{background:var(--panel2);border:1.5px solid var(--line2);border-radius:14px;padding:9px;flex-wrap:wrap}
+#commWrap .tab.on{box-shadow:0 0 0 2px rgba(245,181,69,.3)}
+/* 지도 관리: 입력 묶음 제목 띠 */
+.fsec{display:flex;align-items:center;gap:9px;margin:22px -16px 4px;padding:9px 16px;background:var(--band);border-top:1.5px solid var(--line2);border-bottom:1.5px solid var(--line2);border-left:6px solid var(--tone,var(--gold));font-size:14px;font-weight:900}
+.fsec .no{min-width:23px;height:23px;border-radius:7px;background:var(--tone,var(--gold));color:#122036;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.fsec small{color:var(--sub);font-size:11.5px;font-weight:500}
+.fsec.first{margin-top:14px}
+/* 맨 위 메뉴: 관리 화면 / 도구 / 바로가기 묶음 */
+.hgroup{display:flex;gap:6px;align-items:center;flex-wrap:wrap;border:1.5px solid var(--line2);border-radius:12px;padding:6px 8px;background:var(--panel2)}
+.hgroup>i{font-style:normal;font-size:10.5px;font-weight:800;color:var(--sub);letter-spacing:.04em;padding:0 4px 0 2px;border-right:1.5px solid var(--line2);margin-right:2px;align-self:stretch;display:flex;align-items:center}
+.hgroup.main{border-color:var(--gold)}
+/* 자동 삭제 설정 줄 */
+.autorow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.autorow input[type=number]{width:84px} .autorow select{width:auto} .autorow label{margin:0;display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:700}
+.autorow input[type=checkbox]{width:auto}
+.toolrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toolrow select{width:auto;min-width:150px} .toolrow input{flex:1;min-width:180px;width:auto}
+
 /* OSM 임포터 */
 #osmWrap{max-width:1240px;margin:0 auto;padding:14px 18px}
 #osmWrap .wrap{display:grid;gap:14px;padding:0;max-width:none}
@@ -182,16 +216,24 @@ body{background:
     <h1>통합 관리자</h1>
   </div>
   <div class="headbtns">
-    <button class="btn btn-gold btn-sm" id="secMapBtn" onclick="setSection('map')">🗺 지도 관리</button>
-    <button class="btn btn-line btn-sm" id="secCommBtn" onclick="setSection('comm')">👥 커뮤니티 관리</button>
-    <button class="btn btn-line btn-sm" onclick="exportJSON()">JSON 내보내기</button>
-    <button class="btn btn-line btn-sm" onclick="document.getElementById('imp').click()">JSON 불러오기</button>
-    <input type="file" id="imp" accept="application/json" style="display:none" onchange="importJSON(this)">
-    <button class="btn btn-line btn-sm" onclick="changePw()">비밀번호 변경</button>
-    <button class="btn btn-line btn-sm" id="adminLogoutBtn" onclick="adminLogout()">로그아웃</button>
-    <button class="btn btn-line btn-sm" id="secOsmBtn" onclick="setSection('osm')">🗺 OSM 임포터</button>
-    <a class="btn btn-line btn-sm" href="./index.html" style="text-decoration:none;display:inline-block">커뮤니티 →</a>
-    <a class="btn btn-line btn-sm" href="./map.html" style="text-decoration:none;display:inline-block">지도 →</a>
+    <div class="hgroup main"><i>관리 화면</i>
+      <button class="btn btn-gold btn-sm" id="secMapBtn" onclick="setSection('map')">🗺 지도 관리</button>
+      <button class="btn btn-line btn-sm" id="secCommBtn" onclick="setSection('comm')">👥 커뮤니티 관리</button>
+      <button class="btn btn-line btn-sm" id="secOsmBtn" onclick="setSection('osm')">📥 OSM 임포터</button>
+    </div>
+    <div class="hgroup"><i>장소 자료</i>
+      <button class="btn btn-line btn-sm" onclick="exportJSON()">JSON 내보내기</button>
+      <button class="btn btn-line btn-sm" onclick="document.getElementById('imp').click()">JSON 불러오기</button>
+      <input type="file" id="imp" accept="application/json" style="display:none" onchange="importJSON(this)">
+    </div>
+    <div class="hgroup"><i>내 계정</i>
+      <button class="btn btn-line btn-sm" onclick="changePw()">비밀번호 변경</button>
+      <button class="btn btn-line btn-sm" id="adminLogoutBtn" onclick="adminLogout()">로그아웃</button>
+    </div>
+    <div class="hgroup"><i>사이트 보기</i>
+      <a class="btn btn-line btn-sm" href="./index.html" style="text-decoration:none;display:inline-block">커뮤니티 →</a>
+      <a class="btn btn-line btn-sm" href="./map.html" style="text-decoration:none;display:inline-block">지도 →</a>
+    </div>
   </div>
 </header>
 
@@ -260,6 +302,7 @@ body{background:
     <h3 id="formTitle">새 장소 등록</h3>
     <p class="hint">지도를 클릭하거나 좌표를 직접 입력해 위치를 지정하세요. 등록한 장소는 브라우저에 저장되고 사이트에 바로 반영됩니다.</p>
 
+    <div class="fsec first"><span class="no">1</span>기본 정보 <small>지역 · 종류 · 이름 · 평점</small></div>
     <label>지역 <span class="req">*</span></label>
     <select id="fRegion"></select>
 
@@ -291,9 +334,10 @@ body{background:
     <input id="fPid" placeholder="구글맵 URL을 붙여넣거나 Place ID 입력">
 
     <!-- 예약 설정 -->
-    <div style="margin-top:20px;padding-top:16px;border-top:1px dashed var(--line)">
+    <div class="fsec" style="--tone:var(--green)"><span class="no">2</span>예약 연결 설정 <small>카드의 "예약 문의" 버튼</small></div>
+    <div style="margin-top:12px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-        <span style="font-size:15px;font-weight:900">예약 연결 설정</span>
+        <span style="font-size:13.5px;font-weight:800">예약 버튼</span>
         <label style="margin:0;display:flex;align-items:center;gap:5px;color:var(--gold)">
           <input type="checkbox" id="fBkOn" style="width:auto" onchange="toggleBk()">
           <span style="font-size:12px;font-weight:800">사용</span>
@@ -338,7 +382,8 @@ body{background:
     </div>
 
 
-    <label style="margin-top:16px">위치 지정 <span class="req">*</span> — 지도를 클릭하세요</label>
+    <div class="fsec" style="--tone:#5f9ff0"><span class="no">3</span>위치 지정 <small>지도를 눌러 핀 찍기</small></div>
+    <label>위치 지정 <span class="req">*</span> — 지도를 클릭하세요</label>
     <div class="row2">
       <div><input id="fLat" placeholder="위도 (lat)" oninput="syncPin()"></div>
       <div><input id="fLng" placeholder="경도 (lng)" oninput="syncPin()"></div>
@@ -1170,12 +1215,16 @@ async function toggleBlock(n){
 }
 
 /* --- 채팅 일시 중지 --- */
+/* 구역(설정 묶음) 여는 태그. 닫을 때는 '</div>' 하나.  no: 번호, tone: gold|red|green|blue|pink|gray|orange */
+function sectOpen(no,title,sub,tone,id){
+  return '<div class="sect'+(tone?' t-'+tone:'')+'"'+(id?' id="'+id+'"':'')+'><div class="sect-h"><span class="no">'+no+'</span><b>'+title+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div>';
+}
 function chatLockHtml(){
   const on=!!(_chatLock&&_chatLock.on);
-  return '<div style="background:var(--panel2);border:1px solid '+(on?'var(--red)':'var(--line)')+';border-radius:12px;padding:13px;margin:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+
+  return sectOpen(1,'채팅 운영 상태','전체 채팅 멈추기 · 다시 열기',on?'red':'green')+'<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+
     '<div style="flex:1;min-width:220px"><b style="font-size:13.5px">'+(on?'🔒 채팅 일시 중지 중':'💬 채팅 정상 운영 중')+'</b>'+
     '<div style="color:var(--sub);font-size:11.5px;margin-top:3px">'+(on?'회원은 채팅·답글을 쓸 수 없습니다(읽기는 가능). 관리자 공지는 계속 올릴 수 있습니다.'+(_chatLock.msg?' · 안내: '+esc2(_chatLock.msg):''):'분쟁·도배가 심할 때 전체 채팅을 잠시 멈출 수 있습니다.')+'</div></div>'+
-    '<button class="btn btn-sm '+(on?'btn-green':'btn-red')+'" id="chatLockBtn" onclick="toggleChatLock()">'+(on?'채팅 다시 열기':'채팅 일시 중지')+'</button></div>';
+    '<button class="btn btn-sm '+(on?'btn-green':'btn-red')+'" id="chatLockBtn" onclick="toggleChatLock()">'+(on?'채팅 다시 열기':'채팅 일시 중지')+'</button></div></div>';
 }
 async function toggleChatLock(){
   const on=!(_chatLock&&_chatLock.on); let msg='';
@@ -1213,9 +1262,9 @@ async function renderSentNotices(){
   const body=document.getElementById('commBody'); if(!body||curCommTab!=='coupon') return;
   let list=[]; try{ list=await TL.sentNotices(30); }catch(e){}
   const old=document.getElementById('sentNoticeBox'); if(old) old.remove();
-  const box=document.createElement('div'); box.id='sentNoticeBox'; box.style.cssText='margin-top:18px';
-  box.innerHTML='<h3 style="font-size:14px;margin-bottom:6px">📣 보낸 전체 알림 <span style="color:var(--sub);font-weight:500;font-size:12px">'+list.length+'건</span></h3>'+
-    '<p class="hint" style="margin-bottom:8px">잘못 보낸 전체 알림은 여기서 삭제하면 회원 알림함에서도 사라집니다.</p>'+
+  const box=document.createElement('div'); box.id='sentNoticeBox'; box.className='sect t-gray';
+  box.innerHTML='<div class="sect-h"><span class="no">5</span><b>📣 보낸 전체 알림</b><small>'+list.length+'건</small></div>'+
+    '<p class="hint" style="margin:0 0 8px">잘못 보낸 전체 알림은 여기서 삭제하면 회원 알림함에서도 사라집니다.</p>'+
     (list.length?list.map(x=>'<div class="item" style="padding:9px 11px"><div class="item-top"><div class="item-name" style="font-size:12.5px">'+esc2(x.icon||'📣')+' '+esc2(x.title)+'</div>'+
       '<div class="item-btns"><small style="color:var(--sub)">'+fmtDT(x.created_at)+'</small> <button class="btn btn-red btn-sm" onclick="delSentNotice('+x.id+')">삭제</button></div></div>'+
       (x.body?'<div class="item-tip" style="font-size:12px;white-space:pre-wrap">'+esc2(x.body)+'</div>':'')+'</div>').join('')
@@ -1598,11 +1647,10 @@ async function renderCouponAdmin(){
   '<h3 style="margin-bottom:4px">🎟 쿠폰 · 알림 발송</h3>'+
   '<p class="hint">제휴업체 예약이 확인된 회원에게 쿠폰을 선물하거나, 공지 알림을 보낼 수 있습니다.</p>'+
   (!users.length?'<div class="empty">가입한 회원이 없습니다.</div>':
-  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px">'+
+  '<div class="sect-row">'+
 
   /* 쿠폰 발송 */
-  '<div style="background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:15px">'+
-  '<b style="font-size:14px;color:var(--gold)">🎟 쿠폰 선물하기</b>'+
+  sectOpen(1,'🎟 쿠폰 선물하기','회원에게 쿠폰 보내기','gold')+
   '<label>받는 회원 *</label>'+uSel('cpUser')+
   '<label>쿠폰명 *</label><input id="cpTitle" placeholder="예: 웰컴 드링크 1잔 무료">'+
   '<label>관련 제휴업체 (선택)</label><select id="cpPartner"><option value="">선택 안 함</option>'+partners.map(p=>'<option>'+esc2(p)+'</option>').join('')+'</select>'+
@@ -1614,8 +1662,7 @@ async function renderCouponAdmin(){
   '<div style="margin-top:12px"><button class="btn btn-gold btn-sm" onclick="sendCoupon()">🎁 쿠폰 발송</button></div></div>'+
 
   /* 알림 발송 */
-  '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:15px">'+
-  '<b style="font-size:14px">🔔 알림 보내기</b>'+
+  sectOpen(2,'🔔 알림 보내기','전체 또는 한 명에게','blue')+
   '<label>대상</label><select id="ntTarget"><option value="@all">📣 전체 회원</option>'+users.map(u=>'<option value="'+esc2(u)+'">'+esc2(u)+'</option>').join('')+'</select>'+
   '<label>제목 *</label><input id="ntTitle" placeholder="예: 이번 주말 방콕 정모 안내">'+
   '<label>내용</label><textarea id="ntBody" style="min-height:60px"></textarea>'+
@@ -1623,7 +1670,7 @@ async function renderCouponAdmin(){
   '</div>')+
 
   /* 관리자 수신함: 예약 클릭·신규 가입·신고 */
-  '<div style="margin-top:16px"><h3 style="font-size:14px;margin-bottom:6px">📥 관리자 수신함 <small style="color:var(--sub);font-weight:400">— 🚨 신고 · 예약 문의 · 신규 가입</small></h3>'+
+  sectOpen(3,'📥 관리자 수신함','🚨 신고 · 예약 문의 · 신규 가입','green')+
   (adminNotifs.length?adminNotifs.map(x=>
     '<div class="item" style="'+(x.icon==='📅'?'border-left-color:var(--green)':'')+'">'+
     '<div class="item-top"><div class="item-name" style="font-size:13px">'+esc2(x.icon||'')+' '+esc2(x.title)+'</div>'+
@@ -1635,8 +1682,8 @@ async function renderCouponAdmin(){
   :'<div class="empty" style="padding:18px">아직 수신된 소식이 없습니다.<br>회원이 제휴업체 예약 링크를 누르거나 가입하면 여기에 표시됩니다.</div>')+'</div>'+
 
   /* 발송 쿠폰 현황 · 사용 관리 */
-  '<div style="margin-top:20px"><h3 style="font-size:14px;margin-bottom:4px">🎟 발송 쿠폰 현황</h3>'+
-  '<p class="hint" style="margin-bottom:8px">발송한 쿠폰의 사용 여부를 확인하고, 오프라인에서 사용을 처리할 수 있습니다.</p>'+
+  sectOpen(4,'🎟 발송 쿠폰 현황','사용 확인 · 회수','orange')+
+  '<p class="hint" style="margin:0 0 8px">발송한 쿠폰의 사용 여부를 확인하고, 오프라인에서 사용을 처리할 수 있습니다.</p>'+
   (function(){
     if(!coupons.length) return '<div class="empty" style="padding:18px">아직 발송한 쿠폰이 없습니다.</div>';
     const total=coupons.length, usedN=coupons.filter(c=>c.used).length;
@@ -1923,18 +1970,18 @@ async function renderRoomsAdmin(){
   const rooms=_roomsCache||[];
   const appLb=k=>({kakao:'💛 카카오톡',line:'💚 라인',telegram:'✈️ 텔레그램',etc:'💬 기타'}[k]||esc2(k));
   box.innerHTML=
-    '<div style="margin-bottom:12px"><h3 style="font-size:15px;margin-bottom:4px">💬 단체 대화방 관리</h3>'+
-    '<p class="hint" style="margin-bottom:0">카카오톡·라인·텔레그램 단톡방의 초대 링크를 등록하면 회원 화면에 버튼으로 표시됩니다. 각 앱에서 "초대 링크 복사"로 링크를 만들어 붙여넣으세요.</p></div>'+
+    '<h3 style="margin-bottom:4px">💬 단체 대화방 관리</h3>'+
+    '<p class="hint" style="margin-bottom:0">카카오톡·라인·텔레그램 단톡방의 초대 링크를 등록하면 회원 화면에 버튼으로 표시됩니다. 각 앱에서 "초대 링크 복사"로 링크를 만들어 붙여넣으세요.</p>'+
     // 등록 폼
-    '<div style="background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:15px;margin-bottom:16px">'+
-    '<b style="font-size:13.5px;color:var(--gold)">＋ 단톡방 추가</b>'+
-    '<div class="row2" style="margin-top:8px"><div><label>앱 종류</label><select id="rmApp">'+ROOM_APP_OPTS.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select></div>'+
+    sectOpen(1,'＋ 단톡방 추가','초대 링크 등록','gold')+
+    '<div class="row2"><div><label>앱 종류</label><select id="rmApp">'+ROOM_APP_OPTS.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select></div>'+
     '<div><label>지역 (선택)</label><input id="rmRegion" placeholder="예: 방콕 (비워도 됨)"></div></div>'+
     '<label>방 이름 *</label><input id="rmName" placeholder="예: 방콕 자유여행 정보방">'+
     '<label>설명 (선택)</label><input id="rmDesc" placeholder="예: 방콕 실시간 정보·맛집 공유">'+
     '<label>초대 링크 *</label><input id="rmLink" placeholder="https://open.kakao.com/... 또는 https://line.me/... / https://t.me/...">'+
     '<div style="margin-top:12px"><button class="btn btn-gold btn-sm" onclick="addRoom()">단톡방 추가</button></div></div>'+
     // 목록
+    sectOpen(2,'💬 등록된 단톡방','순서 바꾸기 · 삭제','blue')+
     (rooms.length?
       '<div style="display:flex;flex-direction:column;gap:8px">'+rooms.map((r,i)=>
         '<div class="item"><div class="item-top"><div class="item-name" style="font-size:13.5px">'+appLb(r.app)+' · '+esc2(r.name)+'</div>'+
@@ -1944,7 +1991,7 @@ async function renderRoomsAdmin(){
         (r.desc?'<div class="item-tip" style="font-size:12px">'+esc2(r.desc)+'</div>':'')+
         '<div style="font-size:11px;color:var(--sub);word-break:break-all;margin-top:4px">🔗 '+esc2(r.link)+(r.region?' · 📍'+esc2(r.region):'')+'</div>'+
         '</div>').join('')+'</div>'
-      :'<div class="empty" style="padding:24px">아직 등록된 단톡방이 없습니다. 위에서 추가해주세요.</div>');
+      :'<div class="empty" style="padding:24px">아직 등록된 단톡방이 없습니다. 위에서 추가해주세요.</div>')+'</div>';
 }
 
 async function addRoom(){
@@ -1975,10 +2022,9 @@ async function moveRoom(i,dir){
 
 function renderSupportAdmin(){
   const sp=supportA();
-  const blockUI=(key,icon,title,hint)=>
-  '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:15px">'+
-  '<b style="font-size:14px">'+icon+' '+title+'</b>'+
-  '<p class="hint" style="margin:6px 0 4px">'+hint+'</p>'+
+  const blockUI=(key,icon,title,hint,no,tone)=>
+  sectOpen(no,icon+' '+title,'',tone)+
+  '<p class="hint" style="margin:0 0 10px">'+hint+'</p>'+
   '<label>연결 링크 (LINE / 카카오 오픈채팅 / 전화 / URL)</label>'+
   '<input id="'+key+'Link" value="'+esc2(sp[key+'Link']||'')+'" placeholder="https://line.me/ti/p/~아이디 또는 tel:+66812345678">'+
   '<label>QR 이미지 — 고객이 이미지를 누르면 위 링크로 바로 연결됩니다</label>'+
@@ -1992,11 +2038,11 @@ function renderSupportAdmin(){
   document.getElementById('commBody').innerHTML=
   '<h3 style="margin-bottom:4px">🎧 고객센터 설정</h3>'+
   '<p class="hint">저장하면 커뮤니티의 "고객센터" 메뉴에 QR과 연결 버튼이 바로 표시됩니다.</p>'+
-  '<div style="display:grid;gap:14px">'+
-  blockUI('cs','🎧','고객센터 문의','계정·신고·건의·제휴 등 일반 문의 채널입니다.')+
-  blockUI('bk','📅','예약 상담문의','클럽·라운지·마사지·숙소 예약 상담 채널입니다.')+
-  '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:15px">'+
-  '<label style="margin-top:0">⏰ 상담 가능 시간 안내 (선택)</label>'+
+  '<div>'+
+  blockUI('cs','🎧','고객센터 문의','계정·신고·건의·제휴 등 일반 문의 채널입니다.',1,'gold')+
+  blockUI('bk','📅','예약 상담문의','클럽·라운지·마사지·숙소 예약 상담 채널입니다.',2,'green')+
+  sectOpen(3,'⏰ 상담 가능 시간','선택 입력','blue')+
+  '<label style="margin-top:0">상담 가능 시간 안내</label>'+
   '<input id="spHours" value="'+esc2(sp.hours||'')+'" placeholder="예: 매일 10:00 ~ 22:00 (태국시간)"></div>'+
   '</div>'+
   '<div style="margin-top:14px"><button class="btn btn-gold" onclick="saveSupport()">저장하기</button></div>';
@@ -2050,9 +2096,8 @@ async function saveBanCfg(cfg,logAction,logTarget,logDetail){
 }
 function banCatsHtml(){
   const cfg=banCfg();
-  return '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0" id="banCatBox">'+
-  '<b style="font-size:13.5px">🗂 주제별 금지 카테고리</b>'+
-  '<p class="hint" style="margin:6px 0 10px">카테고리를 켜면 그 주제의 낱말이 들어간 채팅·답글·회원 게시글이 <b>★로 가려져</b> 표시됩니다. 켜고 끄는 즉시 모든 회원 화면에 반영되며, 관리자 공지와 관리자 채팅은 가리지 않습니다.</p>'+
+  return sectOpen(4,'🗂 주제별 금지 카테고리','정치 · 갈등 · 타 커뮤니티 · 욕설 · 광고','blue','banCatBox')+
+  '<p class="hint" style="margin:0 0 10px">카테고리를 켜면 그 주제의 낱말이 들어간 채팅·답글·회원 게시글이 <b>★로 가려져</b> 표시됩니다. 켜고 끄는 즉시 모든 회원 화면에 반영되며, 관리자 공지와 관리자 채팅은 가리지 않습니다.</p>'+
   TLBan.CATS.map(c=>{
     const on=cfg.on[c.k], ws=TLBan.wordsOf(cfg,c.k), open=_banOpen===c.k;
     return '<div style="border:1px solid '+(on?'var(--gold)':'var(--line)')+';border-radius:11px;padding:11px 12px;margin-bottom:8px;background:var(--panel)">'+
@@ -2126,13 +2171,13 @@ function renderChatAdmin(){
 
   document.getElementById('commBody').innerHTML=
   '<h3 style="margin-bottom:4px">💬 채팅 관리</h3>'+
+  '<p class="hint" style="margin-bottom:0">아래 여섯 구역으로 나뉘어 있습니다: ① 운영 상태 ② 공지 보내기 ③ 금지단어 ④ 주제별 금지 ⑤ 메시지 정리·자동 삭제 ⑥ 메시지 목록</p>'+
 
   chatLockHtml()+
 
   /* 공지 배포 */
-  '<div style="background:linear-gradient(135deg,#2b2210,#25324a);border:1px solid var(--gold);border-radius:12px;padding:14px;margin:12px 0">'+
-  '<b style="font-size:13.5px;color:var(--gold)">📢 공지사항 배포</b>'+
-  '<p class="hint" style="margin:6px 0 10px">작성한 공지는 채팅방에 <b>관리자 공지 메시지</b>로 배포되며, 최신 공지는 채팅방 상단에 고정됩니다.</p>'+
+  sectOpen(2,'📢 공지 · 관리자 채팅 보내기','채팅방 상단 고정 공지','gold')+
+  '<p class="hint" style="margin:0 0 10px">작성한 공지는 채팅방에 <b>관리자 공지 메시지</b>로 배포되며, 최신 공지는 채팅방 상단에 고정됩니다.</p>'+
   '<textarea id="noticeIn" placeholder="예: 8월 2일(일) 방콕 정모 신청이 시작되었습니다!" '+
   'style="width:100%;min-height:64px;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:10px 12px;font-size:13px;font-family:inherit;line-height:1.6;resize:vertical"></textarea>'+
   '<div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap">'+
@@ -2142,9 +2187,8 @@ function renderChatAdmin(){
   '</div>'+
 
   /* 금지단어 설정 */
-  '<div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0">'+
-  '<b style="font-size:13.5px">🚫 금지단어 설정 <span style="color:var(--sub);font-weight:500;font-size:11.5px">(직접 등록)</span></b>'+
-  '<p class="hint" style="margin:6px 0 10px">등록된 단어가 포함된 메시지는 <b>전송이 차단</b>되고, 기존 메시지에서는 <b>★로 마스킹</b>되어 표시됩니다.</p>'+
+  sectOpen(3,'🚫 금지단어 설정','직접 등록 · 전송 차단','pink')+
+  '<p class="hint" style="margin:0 0 10px">등록된 단어가 포함된 메시지는 <b>전송이 차단</b>되고, 기존 메시지에서는 <b>★로 마스킹</b>되어 표시됩니다.</p>'+
   '<div style="display:flex;gap:8px">'+
   '<input id="bwInput" placeholder="금지할 단어 입력" style="flex:1;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px 12px;font-size:13px;font-family:inherit" onkeydown="if(event.key===\'Enter\')addBanned()">'+
   '<button class="btn btn-gold btn-sm" onclick="addBanned()">추가</button></div>'+
@@ -2158,17 +2202,91 @@ function renderChatAdmin(){
   /* 주제별 금지 카테고리 */
   banCatsHtml()+
 
-  /* 검색·일괄 관리 */
-  '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center">'+
-  '<input id="chatSearchIn" value="'+esc2(chatSearch)+'" placeholder="🔍 닉네임·내용 검색" style="flex:1;min-width:160px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px 12px;font-size:13px;font-family:inherit" oninput="chatSearch=this.value;refreshChatList()">'+
-  '<select id="chatUserSel" style="background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px;font-size:12.5px;font-family:inherit">'+
-  '<option value="">회원 선택</option>'+uniq.map(n=>'<option>'+esc2(n)+'</option>').join('')+'</select>'+
+  /* 메시지 정리: 회원별 삭제 · 전체 비우기 · 자동 삭제 */
+  sectOpen(5,'🧹 메시지 정리 · 자동 삭제','회원별 삭제 · 전체 비우기 · 시간마다 자동 삭제','red')+
+  '<div class="toolrow">'+
+  '<select id="chatUserSel"><option value="">회원 선택</option>'+uniq.map(n=>'<option>'+esc2(n)+'</option>').join('')+'</select>'+
   '<button class="btn btn-red btn-sm" onclick="delUserChat()">선택 회원 메시지 전체 삭제</button>'+
   '<button class="btn btn-red btn-sm" onclick="clearChat()">전체 비우기</button>'+
   '</div>'+
-  '<div id="chatMsgList"></div>';
+  '<hr class="subline">'+
+  chatAutoHtml()+
+  '</div>'+
+
+  /* 메시지 목록 */
+  sectOpen(6,'💬 채팅 메시지 목록','검색 · 개별 삭제','gray')+
+  '<div class="toolrow" style="margin-bottom:12px">'+
+  '<input id="chatSearchIn" value="'+esc2(chatSearch)+'" placeholder="🔍 닉네임·내용 검색" oninput="chatSearch=this.value;refreshChatList()">'+
+  '</div>'+
+  '<div id="chatMsgList"></div></div>';
   refreshChatList();
 }
+/* ----- 채팅 자동 삭제 ----- */
+let _chatAuto=null, _chatAutoCleanAt=0;
+const CA_UNIT={m:1,h:60,d:1440}, CA_UNIT_LB={m:'분',h:'시간',d:'일'};
+function caSplit(m){ return m%1440===0?[m/1440,'d']:(m%60===0?[m/60,'h']:[m,'m']); }
+function caText(m){ const x=caSplit(m); return x[0]+CA_UNIT_LB[x[1]]; }
+function caWhen(ts){ const d=new Date(ts), p=n=>String(n).padStart(2,'0'); return (d.getMonth()+1)+'월 '+d.getDate()+'일 '+p(d.getHours())+':'+p(d.getMinutes()); }
+function caLeft(ms){ const m=Math.max(1,Math.round(ms/60000)); return m>=1440?Math.floor(m/1440)+'일 '+Math.floor(m%1440/60)+'시간':(m>=60?Math.floor(m/60)+'시간 '+(m%60)+'분':m+'분'); }
+function chatAutoStatus(c){
+  if(!c.on) return '꺼져 있습니다. 채팅은 직접 지울 때까지 남습니다.';
+  if(c.mode==='old') return '올린 지 <b>'+caText(c.minutes)+'</b>이 지난 메시지는 자동으로 지워집니다'+(c.keepNotice?' (공지는 남김)':' (공지 포함)')+'.';
+  const nx=TL.chatAutoNext(c);
+  return '<b>'+caText(c.minutes)+'마다</b> 채팅 전체를 비웁니다'+(c.keepNotice?' (공지는 남김)':' (공지 포함)')+'.'+(nx?' 다음 자동 삭제: <b id="caNext">'+caWhen(nx)+'</b> (약 '+caLeft(nx-Date.now())+' 후)':'');
+}
+function chatAutoHtml(){
+  const c=TL.chatAutoNorm(_chatAuto), sp=caSplit(c.minutes);
+  return '<div id="chatAutoBox">'+
+  '<div class="autorow" style="margin-bottom:10px"><b style="font-size:13.5px">⏱ 자동 삭제</b>'+
+  '<button class="btn btn-sm '+(c.on?'btn-green':'btn-line')+'" id="chatAutoBtn" onclick="saveChatAuto('+(c.on?'false':'true')+')">'+(c.on?'✔ 켜짐 (누르면 끄기)':'꺼짐 (누르면 켜기)')+'</button>'+
+  '<span style="color:var(--sub);font-size:11.5px">설정한 시간마다 채팅이 자동으로 지워집니다</span></div>'+
+  '<div class="autorow">'+
+  '<input type="number" id="caNum" min="1" max="999" step="1" value="'+sp[0]+'" aria-label="시간 값">'+
+  '<select id="caUnit" aria-label="시간 단위">'+['m','h','d'].map(u=>'<option value="'+u+'"'+(sp[1]===u?' selected':'')+'>'+CA_UNIT_LB[u]+'</option>').join('')+'</select>'+
+  '<span style="font-size:13px;font-weight:700">마다</span>'+
+  '<select id="caMode" aria-label="삭제 방식">'+
+    '<option value="all"'+(c.mode==='all'?' selected':'')+'>채팅 전체 비우기</option>'+
+    '<option value="old"'+(c.mode==='old'?' selected':'')+'>이 시간이 지난 메시지만 지우기</option></select>'+
+  '<label><input type="checkbox" id="caKeep" '+(c.keepNotice?'checked':'')+'>공지는 남기기</label>'+
+  '<button class="btn btn-gold btn-sm" id="caSave" onclick="saveChatAuto()">시간 설정 저장</button>'+
+  '</div>'+
+  '<div id="chatAutoStatus" style="margin-top:10px;font-size:12.5px;color:'+(c.on?'var(--green)':'var(--sub)')+';line-height:1.6">'+chatAutoStatus(c)+'</div>'+
+  '<div style="margin-top:4px;font-size:11.5px;color:var(--sub);line-height:1.6">가장 짧게는 10분, 길게는 365일까지 설정할 수 있습니다. 자동으로 지워진 채팅은 되살릴 수 없습니다.</div>'+
+  '</div>';
+}
+/* turn: true=켜기, false=끄기, 생략=켜짐 상태는 그대로 두고 시간 설정만 저장 */
+async function saveChatAuto(turn){
+  const cur=TL.chatAutoNorm(_chatAuto);
+  const num=Number(document.getElementById('caNum').value), unit=document.getElementById('caUnit').value;
+  const minutes=Math.round(num*(CA_UNIT[unit]||60));
+  if(!isFinite(minutes)||num<=0){ alert('시간을 숫자로 입력해주세요.'); return; }
+  if(minutes<10){ alert('가장 짧은 간격은 10분입니다.'); return; }
+  if(minutes>525600){ alert('가장 긴 간격은 365일입니다.'); return; }
+  const mode=document.getElementById('caMode').value==='old'?'old':'all', keepNotice=document.getElementById('caKeep').checked;
+  const on=turn==null?cur.on:!!turn;
+  const changed=minutes!==cur.minutes||mode!==cur.mode||keepNotice!==cur.keepNotice;
+  if(turn==null&&!changed){ toast('바뀐 내용이 없습니다'); return; }
+  // 켜거나 간격·방식이 바뀌면 그 순간부터 새로 셈
+  const restart=on&&(!cur.on||minutes!==cur.minutes||mode!==cur.mode||!cur.since);
+  const cfg={on,minutes,mode,keepNotice,since:restart?new Date().toISOString():cur.since};
+  if(on&&(!cur.on||changed)){
+    let msg;
+    if(mode==='old'){
+      const cut=Date.now()-minutes*60000;
+      const n=cS('tl_chat',[]).filter(c=>c.ts<cut&&!(c.notice&&keepNotice)).length;
+      msg='올린 지 '+caText(minutes)+'이 지난 채팅은 자동으로 지워집니다'+(keepNotice?' (공지는 남김)':' (공지도 삭제)')+'.\n'+(n?'지금 있는 채팅 중 '+n+'건이 바로 지워집니다.\n':'')+'지워진 채팅은 되살릴 수 없습니다. 계속할까요?';
+    } else {
+      msg='지금부터 '+caText(minutes)+'마다 채팅 전체가 자동으로 지워집니다'+(keepNotice?' (공지는 남김)':' (공지도 삭제)')+'.\n첫 자동 삭제: '+caWhen(Date.now()+minutes*60000)+'\n지워진 채팅은 되살릴 수 없습니다. 계속할까요?';
+    }
+    if(!confirm(msg)){ renderChatAdmin(); return; }
+  }
+  try{ await TL.setChatAuto(cfg); }catch(e){ alert('저장 실패: '+e.message); return; }
+  _chatAuto=TL.chatAutoNorm(cfg); _chatAutoCleanAt=0;
+  alog(on?'채팅 자동 삭제 설정':'채팅 자동 삭제 끔','',on?(caText(minutes)+'마다 · '+(mode==='old'?'지난 메시지만':'전체 비우기')+(keepNotice?' · 공지 유지':' · 공지 포함')):'');
+  toast(on?'자동 삭제를 켰습니다 ('+caText(minutes)+')':(turn===false?'자동 삭제를 껐습니다':'저장했습니다'));
+  await reloadChat(); renderChatAdmin();
+}
+
 async function sendAdminChat(){
   const ta=document.getElementById('noticeIn'), txt=ta.value.trim();
   if(!txt){ alert('내용을 입력해주세요.'); return; }
@@ -2248,7 +2366,13 @@ async function delUserChat(){
 }
 async function reloadChat(){
   try{
-    const ch=await TL.chatList(200);
+    let ch=await TL.chatList(200);
+    // 자동 삭제가 켜져 있고 기한이 지난 채팅이 보이면 지우고 다시 읽음 (1분에 한 번까지만)
+    const auto=TL.chatAutoNorm(_chatAuto), cut=TL.chatAutoCutoff(auto);
+    if(cut&&Date.now()-_chatAutoCleanAt>60000&&ch.some(c=>new Date(c.created_at).getTime()<cut&&!(c.notice&&auto.keepNotice))){
+      _chatAutoCleanAt=Date.now();
+      try{ await TL.chatAutoClean(auto); ch=await TL.chatList(200); }catch(e){ console.error(e); }
+    }
     _cache.tl_chat=ch.map(c=>({id:c.id,n:c.nick,t:c.text,ts:new Date(c.created_at).getTime(),
       notice:c.notice,admin:c.is_admin,
       replies:(c.replies||[]).map(r=>({id:r.id,n:r.nick,t:r.text,ts:new Date(r.created_at).getTime()}))}));
@@ -2300,6 +2424,7 @@ async function login(){
 async function bootAdmin(){
   await reloadMembers();
   try{ _chatLock=(await TL.chatLock())||{on:false,msg:''}; }catch(e){ _chatLock={on:false,msg:''}; }
+  try{ _chatAuto=await TL.chatAuto(); }catch(e){ _chatAuto=null; }
   _cache.tl_banned=await TL.getSetting('banned',[]);
   try{ _banCfg=await TL.getSetting('ban_cats',null); }catch(e){ _banCfg=null; }
   _cache.tl_support=await TL.getSetting('support',{});
@@ -2309,10 +2434,7 @@ async function bootAdmin(){
       region:p.region,cat:p.cat,kind:p.kind,date:p.date,time:p.time,place:p.place,
       price:p.price,link:p.link,map:p.map,img:p.img,benefit:p.benefit,soon:p.soon,joiners:p.joiners||[]}));
   }
-  const ch=await TL.chatList(200);
-  _cache.tl_chat=ch.map(c=>({id:c.id,n:c.nick,t:c.text,ts:new Date(c.created_at).getTime(),
-    notice:c.notice,admin:c.is_admin,
-    replies:(c.replies||[]).map(r=>({id:r.id,n:r.nick,t:r.text,ts:new Date(r.created_at).getTime()}))}));
+  await reloadChat();   // 자동 삭제가 켜져 있으면 여기서 기한 지난 채팅도 정리됨
   const nt=await TL.notifs();
   _cache.tl_notifs={'@admin':nt.filter(x=>x.target==='@admin').map(x=>({ts:new Date(x.created_at).getTime(),icon:x.icon,title:x.title,body:x.body,sender:x.sender||null})).reverse()};
   PLACES=cleanPlaces(await TL.getSetting('map_places',[]));

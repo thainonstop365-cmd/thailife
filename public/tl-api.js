@@ -177,14 +177,16 @@ const TL = {
 
   /* ---------- 채팅 ---------- */
   async chatList(limit = 100) {
-    const { data } = await sb.from('chats').select('*').order('created_at', { ascending: true }).limit(limit);
-    const ids = (data || []).map(c => c.id);
+    // 최신 글부터 limit 개를 받아 시간순으로 되돌림 (오래된 순으로 받으면 글이 limit 개를 넘는 순간 새 글이 안 보임)
+    const { data: latest } = await sb.from('chats').select('*').order('created_at', { ascending: false }).limit(limit);
+    const data = (latest || []).slice().reverse();
+    const ids = data.map(c => c.id);
     let reps = [];
     if (ids.length) {
       const { data: r } = await sb.from('chat_replies').select('*').in('chat_id', ids).order('created_at');
       reps = r || [];
     }
-    return (data || []).map(c => ({ ...c, replies: reps.filter(r => r.chat_id === c.id) }));
+    return data.map(c => ({ ...c, replies: reps.filter(r => r.chat_id === c.id) }));
   },
   async chatSend(text, { notice = false, isAdmin = false } = {}) {
     const me = this._me; if (!me) throw new Error('로그인이 필요합니다.');
@@ -467,6 +469,46 @@ const TL = {
   // 채팅 일시 중지
   async chatLock() { return await this.getSetting('chat_lock', { on: false, msg: '' }); },
   async setChatLock(on, msg) { await this.setSetting('chat_lock', { on: !!on, msg: msg || '' }); },
+  /* 채팅 자동 삭제
+     설정: { on, minutes(10~525600), mode:'all'|'old', keepNotice, since }
+       all = 설정한 시간마다(since 기준) 그때까지의 채팅을 모두 지움, old = 올린 지 설정한 시간이 지난 채팅만 지움 */
+  chatAutoNorm(c) {
+    c = (c && typeof c === 'object' && !Array.isArray(c)) ? c : {};
+    let m = Math.round(Number(c.minutes)); if (!isFinite(m) || m < 10) m = 1440; if (m > 525600) m = 525600;
+    return { on: c.on === true, minutes: m, mode: c.mode === 'old' ? 'old' : 'all', keepNotice: c.keepNotice !== false, since: typeof c.since === 'string' ? c.since : '' };
+  },
+  // 이 시각(ms)보다 먼저 올라온 채팅은 지워진 것으로 봄. 0 이면 지울 것 없음
+  chatAutoCutoff(c, now) {
+    c = this.chatAutoNorm(c); if (!c.on) return 0;
+    const iv = c.minutes * 60000; now = now || Date.now();
+    if (c.mode === 'old') return now - iv;
+    const since = Date.parse(c.since); if (!isFinite(since) || now < since + iv) return 0;
+    return since + Math.floor((now - since) / iv) * iv;
+  },
+  // 다음에 전체가 비워지는 시각(ms). all 방식이 아닐 때는 0
+  chatAutoNext(c, now) {
+    c = this.chatAutoNorm(c); if (!c.on || c.mode !== 'all') return 0;
+    const iv = c.minutes * 60000, since = Date.parse(c.since); now = now || Date.now();
+    if (!isFinite(since)) return 0;
+    return now < since ? since + iv : since + (Math.floor((now - since) / iv) + 1) * iv;
+  },
+  async chatAuto() { return this.chatAutoNorm(await this.getSetting('chat_autoclear', null)); },
+  async setChatAuto(cfg) { await this.setSetting('chat_autoclear', this.chatAutoNorm(cfg)); },
+  /* 실제 삭제. 서버에 함수(chat_autoclean)가 있으면 서버가 지우고,
+     아직 없으면(추가 SQL 미실행) 관리자가 접속해 있을 때만 관리자 권한으로 지움 */
+  async chatAutoClean(cfg) {
+    const { data, error } = await sb.rpc('chat_autoclean');
+    if (!error) return { n: Number(data) || 0, via: 'server' };
+    const nofunc = error.code === 'PGRST202' || /could not find the function|function not found/i.test(error.message || '');
+    if (!nofunc || !this._isAdmin) return { n: 0, via: 'none' };
+    const c = this.chatAutoNorm(cfg), cut = this.chatAutoCutoff(c);
+    if (!cut) return { n: 0, via: 'none' };
+    let q = sb.from('chats').delete().lt('created_at', new Date(cut).toISOString());
+    if (c.keepNotice) q = q.eq('notice', false);
+    const { error: e2 } = await q;
+    if (e2) throw new Error(e2.message);
+    return { n: -1, via: 'admin' };
+  },
   onSettings(cb) {
     return sb.channel('settings-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, cb)
